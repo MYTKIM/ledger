@@ -229,7 +229,10 @@ table.cfg{width:100%;border-collapse:collapse;font-size:13px}
 table.cfg th{text-align:left;font-size:11.5px;color:var(--muted);font-weight:600;padding:6px 6px;border-bottom:1px solid var(--line)}
 table.cfg td{padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
 table.cfg input,table.cfg select{width:100%;border:1px solid var(--line);border-radius:6px;padding:5px 6px;background:var(--paper);font-size:13px}
-.scroll-x{overflow-x:auto}
+.scroll-x{overflow:auto;max-height:min(75vh,1000px)}
+/* 긴 표: 아래로 넘겨도 맨 위 제목 줄이 보이게 (표가 자기 칸 안에서 넘어감) */
+.scroll-x > table thead th, table.cfg thead th{position:sticky;top:0;z-index:2;background:var(--surface);box-shadow:0 1px 0 var(--line)}
+.lnk{text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .catlist{display:flex;flex-wrap:wrap;gap:6px}
 .catlist .chip{font-size:12.5px;padding:3px 4px 3px 9px}
 .catlist .chip button{border:0;background:none;color:inherit;opacity:.6;padding:0 4px}
@@ -1644,14 +1647,14 @@ function renderPj(){ const w=wsOf(pjCur); if(!w){ $("pjBody").innerHTML=`<p clas
     if(c.cancelled || p.closedAt) acts.push(`<button type="button" class="btn small" data-pe-reopen="${p.id}">되살리기</button>`);
     if(fx && !c.done && !c.cancelled) acts.push(`<button type="button" class="btn small" data-pe-fx="${p.id}" title="최초 예상환율 ${(+(p.initialForecastRate||p.forecastRate)).toLocaleString("ko-KR")} (${esc(p.initialForecastRateAt||p.forecastRateAt||"")})은 그대로 남습니다">현재 환율로 갱신</button>`);
     return `<tr${c.cancelled?' style="opacity:.55"':""}><td><b>${esc(p.description||"(이름 없음)")}</b><br><span class="tag">${esc(pjLbl(PE_KIND,p.kind||"OTHER"))}</span><span class="tag">${p.mode==="limit"?"한도":"단건"}</span><span class="tag">${bfLbl(p.beneficiary)}</span><span class="tag">${esc(pjLbl(PJ_PUR,p.purpose))}</span><span class="tag">${esc(pjLbl(PJ_TAX,p.taxTreatment||"REVIEW"))}</span>${p.expectedDate?`<span class="tag">${esc(p.expectedDate)} 예정</span>`:""}${p.memo?`<br><small style="color:var(--muted)">${esc(p.memo)}</small>`:""}</td>
-      <td>${PE_ST_LBL[c.st]}${p.closedAt?`<br><small>${esc(pjLbl(PE_CLOSE,p.closeReason))}</small>`:""}</td><td class="r num">${amtTxt}</td><td class="r num">${c.used?won(c.used):"—"}${c.txs.length?`<small class="fxs">${c.txs.length}건</small>`:""}</td><td class="r num"><b>${c.remaining?won(c.remaining):"—"}</b></td><td class="r" style="font-size:12px">${varTxt}</td></tr>
+      <td>${PE_ST_LBL[c.st]}${p.closedAt?`<br><small>${esc(pjLbl(PE_CLOSE,p.closeReason))}</small>`:""}</td><td class="r num">${amtTxt}</td><td class="r num"${c.txs.length?dtAttr({k:"pe",v:p.id,t:"out",ym:allYms(),lbl:`${p.description||"예정 항목"} · 연결된 결제`}):""}>${c.used?won(c.used):"—"}${c.txs.length?`<small class="fxs lnk">${c.txs.length}건 보기 ›</small>`:""}</td><td class="r num"><b>${c.remaining?won(c.remaining):"—"}</b></td><td class="r" style="font-size:12px">${varTxt}</td></tr>
       <tr><td colspan="6" style="padding-top:0;border-top:0">${acts.join(" ")}${peCloseId===p.id?peCloseUI(p,c,f):""}${peEdit&&peEdit.id===p.id?peEditUI(peEdit,ppl,opt):""}</td></tr>`; };
   const grp=(lbl,L)=>L.length?`<tr><td colspan="6" style="background:var(--sunk);font-weight:600;font-size:12.5px">${lbl}</td></tr>`+L.map(row).join(""):"";
   const it=f.items, open=it.filter(x=>!x.c.done&&!x.c.cancelled);
   $("pjBody").innerHTML=`${pjAllocBar(w)}${pjKpis(f)}
     <p class="hint" style="margin:0">실제집행은 이 프로젝트로 표시한 지출 전체입니다. 예정 항목에 연결된 결제는 실제집행에만 들어가고 예정에서는 그만큼 빠지므로 이중으로 세지 않습니다.${f.refunds?` 환불 ${won(f.refunds)}은 실제집행에서 빼지 않았습니다(내보내기에는 spentNet으로 따로 계산).`:""}</p>
-    <div class="scroll-x"><table class="dt"><thead><tr><th>예정 항목</th><th>상태</th><th class="r">예정</th><th class="r">연결된 결제</th><th class="r">남은 금액</th><th class="r">차이</th></tr></thead><tbody>
-    ${grp("확정예정",open.filter(x=>x.p.status==="committed"))}${grp("계획",open.filter(x=>x.p.status!=="committed"))}${(()=>{ const A=pjAlloc(w); return A.budget&&A.reserve>0?`<tr><td><b>예비비 (자동)</b><br><span class="tag">승인예산 − 항목 배정</span></td><td>자동</td><td class="r num">${won(A.reserve)}</td><td class="r num">${A.unlinked?won(A.unlinked)+'<small class="fxs">항목 없이 쓴 돈</small>':"—"}</td><td class="r num ${A.reserveLeft<0?"bad":""}">${won(A.reserveLeft)}</td><td></td></tr>`:""; })()}${grp("결제완료·마감·취소",it.filter(x=>x.c.done||x.c.cancelled))}
+    <div class="scroll-x"><table class="dt"><thead><tr><th>예정 항목</th><th>상태</th><th class="r" title="이 항목에 배정한 금액 (예비비는 승인예산 − 항목 배정)">예정</th><th class="r" title="이 항목에 연결해 실제로 낸 돈 (건수를 누르면 내역)">연결된 결제</th><th class="r" title="예정 − 연결된 결제 (예비비는 아직 안 쓴 예비비)">남은 금액</th><th class="r" title="마감·환율 등으로 생긴 차이">차이</th></tr></thead><tbody>
+    ${grp("확정예정",open.filter(x=>x.p.status==="committed"))}${grp("계획",open.filter(x=>x.p.status!=="committed"))}${(()=>{ const A=pjAlloc(w); return A.budget&&A.reserve>0?`<tr><td><b>예비비 (자동)</b><br><span class="tag">승인예산 − 항목 배정</span></td><td>자동</td><td class="r num">${won(A.reserve)}</td><td class="r num"${A.unlinked?dtAttr({k:"wsnope",v:w.id,t:"out",ym:allYms(),lbl:`${w.name} · 예정 항목 없이 쓴 돈`}):""}>${A.unlinked?won(A.unlinked)+`<small class="fxs lnk">항목 없이 쓴 돈 ${A.unlinkedN}건 보기 ›</small>`:"—"}</td><td class="r num ${A.reserveLeft<0?"bad":""}">${won(A.reserveLeft)}</td><td></td></tr>`:""; })()}${grp("결제완료·마감·취소",it.filter(x=>x.c.done||x.c.cancelled))}
     ${it.length?"":`<tr><td colspan="6" class="foot">아직 예정 항목이 없습니다.</td></tr>`}</tbody></table></div>
     ${peEdit&&peEdit.isNew?peEditUI(peEdit,ppl,opt):`<button type="button" class="btn small" id="peAdd" style="justify-self:start">+ 예정 항목 추가</button>`}`;
   const B=$("pjBody");
@@ -2395,8 +2398,9 @@ function pjFin(w){
    어느 항목에도 연결하지 않은 프로젝트 지출은 예비비에서 쓴 돈으로 봄. skipId·extra는 입력 중인 항목을 바꿔 계산할 때 */
 function pjAlloc(w, skipId, extra){ const items=pesOf(w.id).filter(p=>p.id!==skipId).map(p=>({p,c:peCalc(p)}));
   const alloc=items.reduce((a,{p,c})=>a+(c.cancelled?0:p.closedAt?c.used:Math.max(c.target,c.used)),0)+(+extra||0);
-  const ids=new Set(pesOf(w.id).map(p=>p.id)), unlinked=sumOf(allTx().filter(t=>t.ws===w.id && t.t==="out" && !(t.pe&&ids.has(t.pe))));
-  const budget=+w.budget||0, reserve=budget-alloc; return {budget, alloc, reserve, unlinked, reserveLeft:reserve-unlinked}; }
+  const ids=new Set(pesOf(w.id).map(p=>p.id)), UL=allTx().filter(t=>t.ws===w.id && t.t==="out" && !(t.pe&&ids.has(t.pe))), unlinked=sumOf(UL);
+  const budget=+w.budget||0, reserve=budget-alloc; return {budget, alloc, reserve, unlinked, unlinkedN:UL.length, reserveLeft:reserve-unlinked}; }
+function allYms(){ return Object.keys(months).filter(k=>monthTx(k).length).sort(); }
 function pjAllocBar(w){ const a=pjAlloc(w);
   return `<div class="alloc"><label class="fld" style="flex:0 1 170px">승인예산 (원)<input id="pjBudIn" inputmode="numeric" value="${a.budget?a.budget.toLocaleString("ko-KR"):""}" placeholder="예: 7,000,000"></label>
     <div class="alc"><span>항목에 배정</span><b class="num">${won(a.alloc)}</b></div>
@@ -3179,7 +3183,7 @@ $("saveAcc").onclick=async()=>{
    누를 수 있는 곳에는 data-dt="{조건}"을 붙입니다.
    조건: k(cat 계정 | grp 그룹 | acct 계좌 | meth 결제수단), v(값 또는 값 목록), t(out|in), ym(달 목록), ent(all|corp|me), lbl(제목) */
 function methLabel(t){ if(t.m==="기타") return "기타 수단 (알리페이 등)"; if(!t.m) return "미지정"; const base=t.m+" · "+((methodOf(t.m)||{}).name||""); const v=effVia(t); return v ? `${base} → ${v}` : base; }
-function dtKey(k,t){ return k==="t2" ? (t.t2?"1":"") : k==="all" ? "*" : k==="ws" ? (t.ws||"") : k==="cat" ? (t.cat||"미분류") : k==="grp" ? groupKey(t.cat) : k==="acct" ? txAcct(t) : methLabel(t); }
+function dtKey(k,t){ return k==="pe" ? (t.pe||"") : k==="wsnope" ? (t.ws && !(t.pe && peOf(t.pe) && peOf(t.pe).projectId===t.ws) ? t.ws : "") : k==="t2" ? (t.t2?"1":"") : k==="all" ? "*" : k==="ws" ? (t.ws||"") : k==="cat" ? (t.cat||"미분류") : k==="grp" ? groupKey(t.cat) : k==="acct" ? txAcct(t) : methLabel(t); }
 function dtAttr(spec){ return ` data-dt="${esc(JSON.stringify(spec))}" role="button" tabindex="0"`; }
 let dtl=null;
 function dtMatch(spec){
