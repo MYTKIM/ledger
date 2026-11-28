@@ -638,6 +638,7 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:12.5px;pad
     </div>
     <div class="panel"><h3>기기</h3>
       <div class="set-row"><b>기기·보안</b><span>구글 로그인·동기화, 잠금 비밀번호, 앱 버전</span><button type="button" class="btn" data-go="openDevice">열기</button></div>
+      <div class="set-row"><b>앱 버전</b><span id="verTxt">—</span><button type="button" class="btn" id="updNow">최신 버전으로 다시 열기</button></div>
     </div>
   </div>
   <div class="dash" id="accView" hidden>
@@ -1601,6 +1602,15 @@ function renderT2(){ const sec=$("t2Sec"); if(!sec) return; const any=allTx().so
   $("t2Grid").innerHTML=P.map(([lbl,ks])=>{ const L=ks.flatMap(k=>monthTx(k).filter(t=>t.t==="out"&&t.t2)), c=sumOf(L.filter(t=>t.ent==="corp")), me=sumOf(L.filter(t=>t.ent!=="corp"));
     const sp=(ent,l)=>dtAttr({k:"t2",v:"1",t:"out",ym:ks,ent,lbl:`십2조 · ${lbl}${l?" · "+l:""}`});
     return `<div class="t2c"><div class="t2l">${esc(lbl)}</div><div class="t2v num"${sp("all","")}>${won(c+me)}</div><div class="t2s"><span${sp("corp","법인")}>법인 <b class="num">${won(c)}</b></span><span${sp("me","개인")}>개인 <b class="num">${won(me)}</b></span></div><div class="t2n">${L.length}건</div></div>`; }).join(""); }
+/* 설정 › 기기: 지금 버전 표시와 '최신 버전으로 다시 열기'(새 버전을 받아 바로 바꿔 끼우고 다시 엶) */
+function fmtVer(v){ const m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||""); return m?`${m[1]}.${m[2]}.${m[3]} ${m[4]}:${m[5]} (한국 시각) 게시본`:(v||"알 수 없음"); }
+setTimeout(()=>{ const vt=$("verTxt"); if(vt) vt.textContent=fmtVer(window.LEDGER_VERSION); },0);
+$("updNow").onclick=async()=>{ const b=$("updNow"); b.disabled=true; b.textContent="확인 중…";
+  try{ const reg=navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+    if(reg){ await reg.update(); const w=reg.installing||reg.waiting;
+      if(w){ if(w.state!=="installed"&&w.state!=="activated") await new Promise(r=>{ w.addEventListener("statechange",()=>{ if(w.state==="installed"||w.state==="activated"||w.state==="redundant") r(); }); setTimeout(r,8000); });
+        if(reg.waiting){ reg.waiting.postMessage("skip"); setTimeout(()=>location.reload(),1500); return; } } }
+    location.reload(); }catch(_){ location.reload(); } };
 function ymdAdd(d,n){ const x=new Date(d+"T00:00"); x.setDate(x.getDate()+n); return x.getFullYear()+"-"+pad(x.getMonth()+1)+"-"+pad(x.getDate()); }
 /* ---------- 예산 탭: 월·연 예산 | 프로젝트·행사 ---------- */
 let budMode=(()=>{ try{ return localStorage.getItem("budMode")||"month"; }catch(_){ return "month"; } })();
