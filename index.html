@@ -1280,6 +1280,13 @@ function effectsRest(t,a){
   return [{acct:from,d:t.d,v:-a},{acct:to,d:t.d,v:a}].filter(e=>!NOT_ACCT(e.acct));
 }
 function allTx(){ return [].concat(...Object.keys(months).map(monthTx)); }
+/* 환불: 원거래(지출)가 연결된 수입(refundOf)은 수입이 아니라 그 지출을 줄이는 것으로 셈.
+   합계·계정·예산·프로젝트·예정 항목 계산에는 asStat(t)로 바꿔 넣음 → 원거래의 계정·귀속·프로젝트·예정 항목으로 '−금액 지출'.
+   계좌 잔액(effects)과 거래 목록은 원래 수입 그대로(실제로 통장에 들어온 돈) */
+function refundOrig(t){ if(t.t!=="in" || !t.refundOf) return null; for(const k of Object.keys(months)){ const o=monthTx(k).find(x=>x.id===t.refundOf); if(o) return o.t==="out"?o:null; } return null; }
+const isRefundTx = t => !!refundOrig(t);
+function asStat(t){ const o=t.t==="in"&&t.refundOf?refundOrig(t):null; if(!o) return t;
+  return {...t, t:"out", amt:-(+t.amt||0), cat:o.cat, ent:o.ent, ws:o.ws, pe:o.pe, t2:o.t2, xavg:o.xavg, bf:o.bf, pur:o.pur, tax:o.tax, alloc:undefined, refundView:true}; }
 const isCorpCat = cat => /^지발연/.test(cat||"");
 const catSegs = c => String(c||"").split(/\s*-\s*/).map(x=>x.trim()).filter(Boolean);
 /* 계정과목 순서: 계정 목록에 저장된 순서 (계정과목 화면에서 끌어 옮기거나 ↑↓로 바꿈). 목록에 없는 것은 뒤에 가나다순 */
@@ -1494,12 +1501,13 @@ function aiTxKind(t){
   if(t.t==="move") return (t.settles&&t.settles.length) ? "settlement_transfer" : "transfer";
   return t.t==="out" ? "expense" : "income"; }
 function aiTx(t, o){
-  const m=methodOf(t.m)||null, kind=aiTxKind(t), inTot=t.t==="out"||t.t==="in";
+  if(t.t==="in" && t.refundOf && refundOrig(t)) t=asStat(t);   /* 환불: 원래 지출 계정의 음수 지출 */
+  const m=methodOf(t.m)||null, kind=t.refundView?"refund":aiTxKind(t), inTot=t.t==="out"||t.t==="in";
   const sign=t.t==="out"?-1:t.t==="in"?1:0, ent=t.t==="move"?null:(ENT_ID[t.ent==="corp"?"corp":"me"]);
   const W=t.ws?wsOf(t.ws):null;
   const links=[].concat(t.settles||[], t.settledBy?[t.settledBy]:[], t.schOf?["budget:"+t.schOf.split("|")[0]]:[], t.snapTs?["balanceSnapshot:"+t.snapTs]:[], t.bill&&t.tbu?["cardBill:"+t.m+"|"+t.bill]:[]);
   const r={
-    id:t.id, date:t.d, time:null, type:kind==="expense"||kind==="card_unconfirmed"||(kind==="reconciliation"&&t.t==="out")?"expense":kind==="income"||(kind==="reconciliation"&&t.t==="in")?"income":"transfer", kind,
+    id:t.id, date:t.d, time:null, type:kind==="expense"||kind==="refund"||kind==="card_unconfirmed"||(kind==="reconciliation"&&t.t==="out")?"expense":kind==="income"||(kind==="reconciliation"&&t.t==="in")?"income":"transfer", kind,
     amount:+t.amt||0, currency:"KRW",
     originalAmount:t.fx?+t.fx.amt:null, originalCurrency:t.fx?t.fx.cur||"USD":null, exchangeRate:t.fx?+t.fx.rate:null, effectiveRate:t.fx&&t.fx.rateEff?+t.fx.rateEff:null, cardFeePct:t.fx&&+t.fx.fee?+t.fx.fee:null,
     merchant:null, description:t.desc||"", memo:"",
@@ -1530,7 +1538,7 @@ function buildAiExport(per, from, to, o){
   const T=txs.map(t=>aiTx(t,o));
   const tz=-new Date().getTimezoneOffset(), off=(tz>=0?"+":"-")+pad(Math.floor(Math.abs(tz)/60))+":"+pad(Math.abs(tz)%60), now=new Date(Date.now()+tz*60000).toISOString().slice(0,19)+off;
   /* 앱이 계산한 월별 합계(검산용): 홈 화면과 같은 규칙 — 지출·수입만, 이체 제외 */
-  const monthly=yms.map(k=>{ const L=monthTx(k), outs=L.filter(t=>t.t==="out"), ins=L.filter(t=>t.t==="in"); return {month:k, expenseCorp:sumOf(outs.filter(t=>t.ent==="corp")), expensePersonal:sumOf(outs.filter(t=>t.ent!=="corp")), expenseTotal:sumOf(outs), income:sumOf(ins), transactions:L.length}; });
+  const monthly=yms.map(k=>{ const L=monthTx(k).map(asStat), outs=L.filter(t=>t.t==="out"), ins=L.filter(t=>t.t==="in"); return {month:k, expenseCorp:sumOf(outs.filter(t=>t.ent==="corp")), expensePersonal:sumOf(outs.filter(t=>t.ent!=="corp")), expenseTotal:sumOf(outs), income:sumOf(ins), transactions:L.length}; });
   const allT=allTx();
   const out={schemaVersion:AI_SCHEMA, exportType:"ledger-ai", generatedAt:now, appVersion:window.LEDGER_VERSION||"", owner:{displayName:"U JIN"},
     period:{from:a+"-01", to:b+"-"+pad(lastDay(+b.slice(0,4),+b.slice(5,7)))}, currency:"KRW",
@@ -1545,7 +1553,7 @@ function buildAiExport(per, from, to, o){
       "custody=true는 가족에게 맡거나 보낸 돈(예수금) 관련 기록이며 앱 기본 설정에서는 지출·수입에 포함됩니다.",
       "프로젝트 참가자: projects[].people이 실제 참가자이고 candidatePeople은 전체 후보입니다. totalAttendees = people 수 + otherPeopleCount. participantsSet=false면 참가자를 아직 정하지 않은 것입니다.",
       "예정비용(plannedExpenses): 아직 결제되지 않은 금액은 remainingKRW입니다. 예상총액 forecastTotal = spent + 열린 예정 항목의 remainingKRW 합(committed + plannedLimit). 예정 항목에 연결된 결제(plannedExpenseId)는 spent에만 들어가고 그만큼 remainingKRW가 줄어드므로, spent와 plannedAmount를 그냥 더하면 이중 집계입니다. 차이: overrunAmount(예정보다 더 씀), unusedAmount(마감 때 안 쓴 금액, 다른 항목으로 옮긴 금액 제외), amountVariance+fxVariance = variance = usedKRW − (plannedAmount − movedOutKRW)(외화 금액 차이와 환율 차이; 통화가 달라 나눌 수 없으면 fxVariance=null. 다른 항목으로 옮긴 금액은 차이에 넣지 않음).",
-      "환불: refundOf가 있는 수입은 그 지출의 환불입니다. projectSummary.spent(=spentGross)는 환불을 빼지 않은 값이고 spentNet = spentGross − refunds입니다. reviewActual은 실제 지출 중 세무 검토 필요 금액, reviewPlanned는 열린 예정 항목 중 세무 검토 필요 금액입니다.",
+      "환불: refundOf가 있는 수입은 type expense · kind refund · 음수 amount로, 원래 지출의 계정·귀속·프로젝트에서 차감합니다(월 합계·계정 합계도 그렇게 계산). 실제 통장 입금은 economicEffect의 + 금액입니다. projectSummary.spentGross는 환불을 빼지 않은 값이고 spentNet = spentGross − refunds입니다.",
       "사람별 귀속: allocation이 있는 거래는 beneficiary=SPLIT이고, 각 사람 몫(원화, 합계=amount)으로 나눠 셉니다. 몫별 목적·세무 구분은 allocationPurpose·allocationTax에 있고 없으면 거래의 purpose·taxTreatment를 따릅니다. beneficiary=COMMON은 나누지 않은 공동비용입니다. projectSummary.byPerson·byPurpose·byTaxTreatment는 이 규칙으로 계산한 값입니다(배분 몫과 COMMON을 함께 더하면 이중 집계가 아닙니다 — 각 거래는 한 번만 셉니다)."],
     transactions:T, monthlyTotals:monthly};
   if(o.meta){ out.categories={expense:config.outCats.slice(), income:(config.inCats||[]).slice()}; out.paymentMethods=config.methods.map(m=>({code:m.code, name:m.name||"", kind:kindOf(m), account:m.acct||null, owner:(resolve(m.code)||{}).own||null, linkedTo:m.link||null})); }
@@ -1571,7 +1579,7 @@ function buildAiExport(per, from, to, o){
       return {projectId:w.id, name:w.name, approvedBudget:+w.budget||null, spent, remaining:+w.budget?(+w.budget-spent):null,
         committed:F.committed, plannedLimit:F.plannedLimit, planned:F.committed+F.plannedLimit, forecastTotal:F.forecast, remainingActual:F.remainingActual, remainingForecast:F.remainingForecast,
         executionRate:F.rateActual==null?null:Math.round(F.rateActual*10)/10, forecastRate:F.rateForecast==null?null:Math.round(F.rateForecast*10)/10, overBudgetActual:F.overBudgetActual, overBudgetForecast:F.overBudgetForecast,
-        reviewActual:F.reviewActual, reviewPlanned:F.reviewPlanned, spentGross:spent, refunds:F.refunds, spentNet:spent-F.refunds, refundTransactionIds:F.refundTx.map(t=>t.id), transactions:xs.length, transactionIds:xs.map(t=>t.id), people:pjPeopleOf(w), totalAttendees:pjTotal(w), byBeneficiary:bf, byPerson:sg("who"), byPurpose:sg("pur"), byTaxTreatment:sg("tax"), byEntity:{SUSLAB:sumOf(xs.filter(t=>t.ent==="corp")), PERSONAL:sumOf(xs.filter(t=>t.ent!=="corp"))}}; }); }
+        reviewActual:F.reviewActual, reviewPlanned:F.reviewPlanned, spentGross:F.spentGross, refunds:F.refunds, spentNet:F.spentGross-F.refunds, refundTransactionIds:F.refundTx.map(t=>t.id), transactions:xs.length, transactionIds:xs.map(t=>t.id), people:pjPeopleOf(w), totalAttendees:pjTotal(w), byBeneficiary:bf, byPerson:sg("who"), byPurpose:sg("pur"), byTaxTreatment:sg("tax"), byEntity:{SUSLAB:sumOf(xs.filter(t=>t.ent==="corp")), PERSONAL:sumOf(xs.filter(t=>t.ent!=="corp"))}}; }); }
   if(o.budgets){ out.budgets=budgets.items.filter(x=>x.key&&(+x.amount||0)>0).map(x=>({category:x.key.slice(2), type:typeOfKey(x.key)==="in"?"income":"expense", frequency:freqOf(x), amount:+x.amount, currency:x.cur||"KRW", monthlyEquivalentKRW:Math.round(monthEq(x)), start:x.start||null, end:x.end||null, name:x.name||null})); }
   if(o.plans){ out.plans=Object.keys(plans||{}).filter(k=>k>=a&&k<=b).sort().map(k=>({month:k, expense:plans[k].out||{}, income:plans[k].inc||{}})); }
   if(o.people){ out.people=(accounts.people||[]).map(P=>{ const L=personLedger(P); return {name:P.name, heldForThem:L.hold, lentToThem:L.loan, paidTotal:L.paid}; }); }
@@ -1642,7 +1650,7 @@ function renderTodo(){ const sec=$("todoSec"); if(!sec) return; const today=toda
 function renderT2(){ const sec=$("t2Sec"); if(!sec) return; const any=allTx().some(t=>t.t2); sec.hidden=!any; if(!any) return;
   const y=+CUR_YM.slice(0,4), m=+CUR_YM.slice(5,7), q0=Math.floor((m-1)/3)*3+1, ym=k=>`${y}-${pad(k)}`;
   const P=[["이번 달",[CUR_YM]],[`${Math.floor((m-1)/3)+1}분기 (${q0}~${q0+2}월)`,[0,1,2].map(i=>ym(q0+i)).filter(k=>k<=CUR_YM)],[`${y}년`,Array.from({length:m},(_,i)=>ym(i+1))]];
-  $("t2Grid").innerHTML=P.map(([lbl,ks])=>{ const L=ks.flatMap(k=>monthTx(k).filter(t=>t.t==="out"&&t.t2)), c=sumOf(L.filter(t=>t.ent==="corp")), me=sumOf(L.filter(t=>t.ent!=="corp"));
+  $("t2Grid").innerHTML=P.map(([lbl,ks])=>{ const L=ks.flatMap(k=>monthTx(k).map(asStat).filter(t=>t.t==="out"&&t.t2)), c=sumOf(L.filter(t=>t.ent==="corp")), me=sumOf(L.filter(t=>t.ent!=="corp"));
     const sp=(ent,l)=>dtAttr({k:"t2",v:"1",t:"out",ym:ks,ent,lbl:`십2조 · ${lbl}${l?" · "+l:""}`});
     return `<div class="t2c"><div class="t2l">${esc(lbl)}</div><div class="t2v num"${sp("all","")}>${won(c+me)}</div><div class="t2s"><span${sp("corp","법인")}>법인 <b class="num">${won(c)}</b></span><span${sp("me","개인")}>개인 <b class="num">${won(me)}</b></span></div><div class="t2n">${L.length}건</div></div>`; }).join(""); }
 /* 설정 › 기기: 지금 버전 표시와 '최신 버전으로 다시 열기'(새 버전을 받아 바로 바꿔 끼우고 다시 엶) */
@@ -1777,8 +1785,8 @@ function render(){
   SL=computeSchLinks(); setTimeout(checkDue,0); setTimeout(buildJump,0); setTimeout(renderTbuBar,0); setTimeout(renderTodo,0); setTimeout(renderT2,0);
   const [y,m] = curYM.split("-");
   $("mYear").textContent = y; $("mLabel").textContent = (+m)+"월";
-  const tx = vis(monthTx(curYM));
-  const outs = tx.filter(t=>t.t==="out"), ins = tx.filter(t=>t.t==="in");
+  const tx = vis(monthTx(curYM)), stx = tx.map(asStat);
+  const outs = stx.filter(t=>t.t==="out"), ins = stx.filter(t=>t.t==="in");
   const corp = sumOf(outs.filter(t=>t.ent==="corp")), me = sumOf(outs.filter(t=>t.ent!=="corp")), inc = sumOf(ins);
   $("tIn").textContent=won(inc); $("tOut").textContent=won(corp+me); $("tCorp").textContent=won(corp); $("tMe").textContent=won(me);
   $("tNet").textContent=(inc-corp-me<0?"−":"")+won(Math.abs(inc-corp-me));
@@ -1896,7 +1904,7 @@ function renderLedger(tx){
   }
   if(!list.length){ wrap.innerHTML=`<div class="ledger"><div class="foot">조건에 맞는 기록이 없습니다.</div></div>`; return; }
   const filtOn = view.method||view.cat||view.text||view.ws||view.type||view.scope!=="month"||view.weeks.size||view.ent!=="all";
-  const sumOut=list.filter(t=>t.t==="out").reduce((a,t)=>a+(+t.amt||0),0), sumIn=list.filter(t=>t.t==="in").reduce((a,t)=>a+(+t.amt||0),0);
+  const sl=list.map(asStat), sumOut=sl.filter(t=>t.t==="out").reduce((a,t)=>a+(+t.amt||0),0), sumIn=sl.filter(t=>t.t==="in").reduce((a,t)=>a+(+t.amt||0),0);
   const sumBar = filtOn && view.ent!=="pending" && list.length ? `<div class="hint" style="margin:0 0 10px">${view.scope!=="month"?`<b>${esc(scopeTxt())}</b>에서 `:""}조건에 맞는 <b>${list.length}건</b> · 지출 <b class="num">${won(sumOut)}</b>${sumIn?` · 수입 <b class="num">${won(sumIn)}</b>`:""}</div>` : "";
   const stBar = view.ent==="pending" ? `<div class="actions" style="margin:0 0 10px"><span class="hint" style="background:none;padding:0">개인 카드·현금으로 먼저 낸 법인 비용입니다. 법인에서 돌려받았으면 기록하세요.</span><div class="r"><button type="button" class="btn primary small" id="stOpen2">법인 정산</button></div></div>` : "";
   let html=`<div style="display:flex;justify-content:flex-end;margin:0 0 6px">${sortSeg()}</div><div class="ledger">`, lastDay=null, showDay=view.ent!=="pending" && view.scope==="month" && sortBy==="date";
@@ -1906,7 +1914,9 @@ function renderLedger(tx){
     const m=methodOf(t.m), acct=txAcct(t);
     const schChip = t.src==="sched" ? `<span class="chip plain">예약 집행</span>` : isRecon(t) ? `<span class="chip plain">잔액 맞춤 · ${t.lock?"수동":"자동"}</span>` : "";
     const entChip = schChip + (t.t==="move" ? `<span class="chip plain">이체·정산 (합계 제외)</span>` : t.ent==="corp" ? `<span class="chip corp">법인</span>` : `<span class="chip me">개인</span>`);
-    const custChip = custA(t) ? `<span class="chip plain" title="통장에서 ${won(+t.amt+custA(t))} 한 번에 나감">${esc(t.cust.p)} 맡은 돈 ${won(custA(t))} 함께 보냄</span>` : "";
+    const rfo = t.t==="in" ? refundOrig(t) : null;
+    const rfChip = rfo ? `<span class="chip plain" title="수입 합계가 아니라 원래 지출(${esc(rfo.cat||"")})에서 차감됩니다">환불 · ${esc(rfo.desc||"원거래")} 지출에서 차감</span>` : "";
+    const custChip = rfChip + (custA(t) ? `<span class="chip plain" title="통장에서 ${won(+t.amt+custA(t))} 한 번에 나감">${esc(t.cust.p)} 맡은 돈 ${won(custA(t))} 함께 보냄</span>` : "");
     const t2Chip = custChip + (t.t2 ? `<span class="chip plain" style="border-color:var(--ink)">십2조</span>` : "");
     const spChip = t2Chip + (isSpecial(t) ? `<span class="chip plain" title="합계에는 들어가고 평균에서만 빠짐">평균 제외</span>` : "");
     const splitChip = spChip + ((partsOf(t).length||rebOf(t)) ? `<span class="chip plain" title="${esc([...partsOf(t).map(p=>`${p.m} ${won(+p.a)}`), `${t.m} ${won(mainAmt(t))}`].join(" · "))}">${partsOf(t).length?`${partsOf(t).length+1}가지로 나눠 냄`:""}${partsOf(t).length&&rebOf(t)?" · ":""}${rebOf(t)?`실질 ${won(+t.amt-rebOf(t))}`:""}</span>` : t.rebOf ? `<span class="chip plain">구매 적립 · 그 거래에서 고침</span>` : "");
@@ -1918,7 +1928,7 @@ function renderLedger(tx){
     const cls = t.t==="in"?"in":t.t==="move"?"move":"";
     html+=`<button class="row" data-ym="${esc(ym)}" data-id="${esc(t.id)}"><div class="d num">${dayCell(t)}</div><div class="t">${esc(t.desc||"(적요 없음)")}</div><div class="amt num ${cls}">${t.t==="in"?"+":""}${won(t.amt)}${t.fx?`<small class="fxs">${fxTxt(t.fx.cur||"USD",t.fx.amt)}</small>`:""}</div><div class="meta">${entChip}${st}<span>${esc(t.cat||"미분류")}</span><span>·</span>${flow}</div></button>`;
   });
-  const shown=sumOf(list.filter(t=>t.t==="out")), shownIn=sumOf(list.filter(t=>t.t==="in"));
+  const sl2=list.map(asStat), shown=sumOf(sl2.filter(t=>t.t==="out")), shownIn=sumOf(sl2.filter(t=>t.t==="in"));
   html+=`<div class="foot"><span>${list.length}건 표시</span><span class="num">지출 ${won(shown)}${shownIn?" · 수입 "+won(shownIn):""}</span></div></div>`;
   wrap.innerHTML=stBar+sumBar+html;
   if($("stOpen2")) $("stOpen2").onclick=openSettle;
@@ -1934,7 +1944,7 @@ function periodKeys(mode,end){ if(mode==="ytd"){ const y=end.slice(0,4); const k
 function prevKeys(keys){ const n=keys.length; return keys.map(k=>ymAdd(k,-n)); }
 function dataMonths(keys){ return keys.filter(k=>monthTx(k).length); }
 function agg(keys){
-  const tx=vis([].concat(...keys.map(monthTx))); const outs=tx.filter(t=>t.t==="out"), ins=tx.filter(t=>t.t==="in");
+  const tx=vis([].concat(...keys.map(monthTx))).map(asStat); const outs=tx.filter(t=>t.t==="out"), ins=tx.filter(t=>t.t==="in");
   return {tx,outs,ins,out:sumOf(outs),inc:sumOf(ins),corp:sumOf(outs.filter(t=>t.ent==="corp")),me:sumOf(outs.filter(t=>t.ent!=="corp")),sp:sumOf(outs.filter(isSpecial))};
 }
 const pct=(a,b)=> b ? a/b*100 : 0;
@@ -2189,7 +2199,7 @@ function computeSchLinks(){
   return {occ, tx:txm, into};
 }
 function usedT(type,cat,ym,noSp){ let a=0; const hit=t=>(t.t===type || (type==="out" && toPerson(t)))&&(t.cat||"미분류")===cat&&!(noSp&&t.xavg);
-  monthTx(ym).forEach(t=>{ if(hit(t) && (SL.tx.get(t.id)||ym)===ym) a+=+t.amt||0; });
+  monthTx(ym).map(asStat).forEach(t=>{ if(hit(t) && (SL.tx.get(t.id)||ym)===ym) a+=+t.amt||0; });
   (SL.into[ym]||[]).forEach(t=>{ if(hit(t)) a+=+t.amt||0; }); return a; }
 function budgetCatsT(type,ym){
   const s=new Set(); monthTx(ym).forEach(t=>{ if(t.t===type) s.add(t.cat||"미분류"); });
@@ -2415,7 +2425,7 @@ const pesOf=pid=>pjp.items.filter(x=>x.projectId===pid);
 function peBase(p){ const c=p.currency||"KRW"; return c==="KRW" ? Math.round(+p.amount||0) : Math.round((+p.amount||0)*(+p.forecastRate||fxRate(c))); }
 function peCalc(p){
   const cur=p.currency||"KRW", base=peBase(p), movedIn=(p.movedIn||[]).reduce((a,x)=>a+(+x.amt||0),0), target=base+movedIn;
-  const txs=allTx().filter(t=>t.pe===p.id && t.t==="out"), used=sumOf(txs);
+  const txs=allTx().map(asStat).filter(t=>t.pe===p.id && t.t==="out"), used=sumOf(txs);
   const cancelled=p.status==="cancelled", closed=!!p.closedAt, autoDone=(p.mode||"single")!=="limit" && target>0 && used>=target, done=closed||autoDone;
   const remaining=cancelled||done?0:Math.max(0,target-used), movedOut=p.movedTo?(+p.movedTo.amt||0):0;
   const unused=closed?Math.max(0,target-used-movedOut):0, overrun=Math.max(0,used-target);
@@ -2426,19 +2436,19 @@ function peCalc(p){
   return {base, target, movedIn, movedOut, used, remaining, unused, overrun, fxVar, amtVar, txs, st, done, cancelled}; }
 const PE_ST_LBL={planned:"계획", committed:"확정예정", partial:"일부 결제", paid:"결제완료", closed:"마감", cancelled:"취소"};
 function pjFin(w){
-  const xs=allTx().filter(t=>t.ws===w.id && t.t==="out"), spent=sumOf(xs), items=pesOf(w.id).map(p=>({p, c:peCalc(p)}));
+  const xs=allTx().filter(t=>t.ws===w.id && t.t==="out"), spentGross=sumOf(xs), spent=sumOf(allTx().map(asStat).filter(t=>t.ws===w.id && t.t==="out")), items=pesOf(w.id).map(p=>({p, c:peCalc(p)}));
   const open=items.filter(x=>x.c.remaining>0), committed=open.filter(x=>x.p.status==="committed").reduce((a,x)=>a+x.c.remaining,0), plannedLimit=open.filter(x=>x.p.status!=="committed").reduce((a,x)=>a+x.c.remaining,0);
   const budget=+w.budget||0, forecast=spent+committed+plannedLimit;
   let reviewActual=0; xs.forEach(t=>txShares(t).forEach(sh=>{ if((sh.tax||"REVIEW")==="REVIEW") reviewActual+=sh.amt; }));
   const reviewPlanned=open.filter(x=>(x.p.taxTreatment||"REVIEW")==="REVIEW").reduce((a,x)=>a+x.c.remaining,0);
   const ids=new Set(xs.map(t=>t.id)), refundTx=allTx().filter(t=>t.t==="in" && (t.ws===w.id || (t.refundOf && ids.has(t.refundOf)))), refunds=sumOf(refundTx);
-  return {xs, spent, items, committed, plannedLimit, forecast, budget, remainingActual:budget?budget-spent:null, remainingForecast:budget?budget-forecast:null,
+  return {xs, spent, spentGross, items, committed, plannedLimit, forecast, budget, remainingActual:budget?budget-spent:null, remainingForecast:budget?budget-forecast:null,
     rateActual:budget?spent/budget*100:null, rateForecast:budget?forecast/budget*100:null, reviewActual, reviewPlanned, refunds, refundTx, overBudgetActual:!!budget&&spent>budget, overBudgetForecast:!!budget&&forecast>budget}; }
 /* 승인예산 배분: 항목에 배정한 몫(취소 0, 마감은 실제 쓴 만큼, 나머지는 예정·사용 중 큰 쪽) + 남은 금액 = 예비비(자동).
    어느 항목에도 연결하지 않은 프로젝트 지출은 예비비에서 쓴 돈으로 봄. skipId·extra는 입력 중인 항목을 바꿔 계산할 때 */
 function pjAlloc(w, skipId, extra){ const items=pesOf(w.id).filter(p=>p.id!==skipId).map(p=>({p,c:peCalc(p)}));
   const alloc=items.reduce((a,{p,c})=>a+(c.cancelled?0:p.closedAt?c.used:Math.max(c.target,c.used)),0)+(+extra||0);
-  const ids=new Set(pesOf(w.id).map(p=>p.id)), UL=allTx().filter(t=>t.ws===w.id && t.t==="out" && !(t.pe&&ids.has(t.pe))), unlinked=sumOf(UL);
+  const ids=new Set(pesOf(w.id).map(p=>p.id)), UL=allTx().map(asStat).filter(t=>t.ws===w.id && t.t==="out" && !(t.pe&&ids.has(t.pe))), unlinked=sumOf(UL);
   const budget=+w.budget||0, reserve=budget-alloc; return {budget, alloc, reserve, unlinked, unlinkedN:UL.length, reserveLeft:reserve-unlinked}; }
 function allYms(){ return Object.keys(months).filter(k=>monthTx(k).length).sort(); }
 function pjAllocBar(w){ const a=pjAlloc(w);
@@ -2788,7 +2798,7 @@ function tracked(name, upto){ let s=lastSnap(name, upto); if(!s && isGiftAcct(na
 function cardUpcoming(name){ const today=todayISO(); let v=0; allTx().forEach(t=>effects(t).forEach(e=>{ if(e.acct===name&&e.card&&e.d>today) v-=e.v; })); return v; }
 function personalStats(){
   const full=Object.keys(months).filter(k=>k<CUR_YM&&monthTx(k).length).sort();
-  const pm=k=>{ const tx=monthTx(k).filter(t=>!isCustody(t)), o=tx.filter(t=>t.t==="out"&&t.ent!=="corp"); return {out:sumOf(o.filter(t=>!isSpecial(t))), sp:sumOf(o.filter(isSpecial)), inc:sumOf(tx.filter(t=>t.t==="in"&&t.ent!=="corp"))}; };
+  const pm=k=>{ const tx=monthTx(k).filter(t=>!isCustody(t)).map(asStat), o=tx.filter(t=>t.t==="out"&&t.ent!=="corp"); return {out:sumOf(o.filter(t=>!isSpecial(t))), sp:sumOf(o.filter(isSpecial)), inc:sumOf(tx.filter(t=>t.t==="in"&&t.ent!=="corp"))}; };
   const av=ks=>{ if(!ks.length) return {out:0,inc:0,sp:0,n:0}; const r=ks.map(pm); return {out:r.reduce((a,x)=>a+x.out,0)/ks.length, sp:r.reduce((a,x)=>a+x.sp,0)/ks.length, inc:r.reduce((a,x)=>a+x.inc,0)/ks.length, n:ks.length}; };
   const now=new Date(); const day=now.getDate(), dim=lastDay(now.getFullYear(),now.getMonth()+1);
   const cur=pm(CUR_YM);
@@ -3228,7 +3238,7 @@ function dtAttr(spec){ return ` data-dt="${esc(JSON.stringify(spec))}" role="but
 let dtl=null;
 function dtMatch(spec){
   const vs=Array.isArray(spec.v)?spec.v:[spec.v];
-  const out=[]; (spec.ym||[]).forEach(k=>vis(monthTx(k)).forEach(t=>{
+  const out=[]; (spec.ym||[]).forEach(k=>vis(monthTx(k)).map(asStat).forEach(t=>{
     if(t.t!==spec.t) return;
     if(spec.ent==="corp" && t.ent!=="corp") return; if(spec.ent==="me" && t.ent==="corp") return;
     if(vs.includes(dtKey(spec.k,t))) out.push(t);
@@ -4056,6 +4066,11 @@ $("iFromAc").onchange=()=>updateHint(false);
 /* 같은 수입 항목이 마지막으로 들어온 계좌를 기본으로 */
 function lastInAcct(cat){ let best=null; allTx().forEach(t=>{ if(t.t==="in" && t.cat===cat && !isRecon(t)){ const a=txAcct(t); if(!NOT_ACCT(a) && (!best || t.d>best.d)) best={d:t.d,a}; } }); return best ? best.a : ""; }
 function setType(t){ form.t=t; segSet("typeSeg",t); $("fxRow").hidden = t==="move"; if($("pjBox")) pjFields(); fillCatSelect(t, ""); if(!form.entTouched) autoEnt(); if(t==="in" && !form.ac){ form.ac=lastInAcct($("iCat").value)||mainAcct(); fillAccts(); } if(t==="in" && !editing) fillFromAc(lastFromAc($("iCat").value)); updateHint(true); }
+/* 환불 원거래를 고르면 귀속을 원거래와 같게, 법인이면 들어간 곳을 법인 계좌로 */
+$("iRefund").addEventListener("change",()=>{ const o=refundOrig({t:"in", refundOf:$("iRefund").value}); if(!o) return;
+  form.ent=o.ent==="corp"?"corp":"me"; form.entTouched=true; segSet("entInSeg",form.ent);
+  if(form.ent==="corp" && !accounts.list.some(a=>a.name===form.ac && a.kind==="corp")){ const ca=accounts.list.find(a=>a.kind==="corp"); if(ca){ form.ac=ca.name; fillAccts(); } }
+  updateHint(false); showNotice(`환불은 수입 합계가 아니라 ‘${o.desc||o.cat||"원거래"}’ 지출(${o.cat||""})에서 차감됩니다.`); });
 function autoEnt(){ const c=$("iCat").value; form.ent = (form.t==="in" ? /^지발연/.test(c) : isCorpCat(c)) ? "corp" : "me"; segSet("entInSeg",form.ent); }
 segBind("typeSeg", v=>setType(v));
 segBind("entInSeg", v=>{ form.ent=v; form.entTouched=true; const cur=$("iCat").value;
