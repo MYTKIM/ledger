@@ -393,10 +393,11 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:12.5px;pad
 .pb li.rc .l{color:var(--warn)} .pb .s{grid-column:2;font-size:11.5px;color:var(--muted);line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
 .xf-list{display:grid;gap:10px}
 .cb-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:7px 10px;border-top:1px solid var(--line)}
+.cb-row.ck{grid-template-columns:auto minmax(0,1fr) auto auto} .cb-row.seen > *:not(.cbck){opacity:.4} .cb-row:not(.seen) .cbck{outline:2px solid var(--warn);outline-offset:1px} .cbck{width:18px;height:18px;margin:0;cursor:pointer}
 .cb-row:first-child{border-top:0} .cb-row .lnk{border:0;background:none;text-align:left;cursor:pointer;color:var(--ink);padding:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:inherit}
 .cb-adj{display:grid;grid-template-columns:130px minmax(0,1.3fr) minmax(0,1.2fr) 110px auto;gap:6px}
 .cb-adj input,.cb-adj select{border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:var(--paper);color:var(--ink);min-width:0;font-size:13px}
-@media (max-width:620px){ .cb-adj{grid-template-columns:1fr 1fr} .cb-row{grid-template-columns:1fr auto} }
+@media (max-width:620px){ .cb-adj{grid-template-columns:1fr 1fr} .cb-row{grid-template-columns:1fr auto} .cb-row.ck{grid-template-columns:auto 1fr auto} }
 .bulkv select{max-width:260px;width:100%} .bulkv td:first-child{min-width:170px;word-break:keep-all} .bulkv table{width:100%}
 .panel .ph{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .panel .ph h3{margin:0}
@@ -654,7 +655,7 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:12.5px;pad
       <h3>맞추기·정산</h3>
       <div class="fixrow">
         <div class="fix"><button class="btn primary" id="balBtn">잔액 입력</button><span id="fixBal">통장 잔액을 넣어 장부와 맞춥니다</span></div>
-        <div class="fix"><button class="btn" id="cbBtn">카드 대금 맞추기(대사)</button><span id="fixCb">카드 청구액과 기록을 맞춥니다</span></div>
+        <div class="fix"><button class="btn" id="cbBtn">카드 대금 맞추기</button><span id="fixCb">카드 청구액과 기록을 맞춥니다</span></div>
         <div class="fix"><button class="btn" id="settleBtn">법인 정산</button><span id="fixSt">개인 돈으로 먼저 낸 법인 비용을 돌려받습니다</span></div>
       </div>
     </div>
@@ -838,7 +839,7 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:12.5px;pad
 <!-- 카드 대금 맞추기(대사) -->
 <div class="overlay" id="cbOv" hidden>
   <div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="cbTitle">
-    <h3><span id="cbTitle">카드 대금 맞추기(대사)</span><button class="x" data-close aria-label="닫기">×</button></h3>
+    <h3><span id="cbTitle">카드 대금 맞추기 <small style="font-weight:400;color:var(--muted)">명세서와 대조</small></span><button class="x" data-close aria-label="닫기">×</button></h3>
     <div class="form">
       <p class="hint" style="margin:0">카드사 명세서의 <b>실제 청구액</b>을 넣으면, 앱이 그 결제일에 빠진다고 계산한 거래와 비교합니다. 앱은 <b>지난달 1일~말일 사용분</b>을 결제일에 청구합니다. 수수료·연회비·빠진 거래는 아래에서 바로 기록하세요.</p>
       <div class="two">
@@ -848,7 +849,9 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:12.5px;pad
       <div class="f"><label for="cbAmt">명세서 실제 청구액 (원)</label><input id="cbAmt" class="big" inputmode="numeric"></div>
       <div id="cbSum" class="hint"></div>
       <div id="cbAdj"></div>
-      <h4 style="margin:6px 0 0">이번 청구에 들어간 거래</h4>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px"><h4 style="margin:0">이번 청구에 들어간 거래 <span class="aside" id="cbChkSum"></span></h4>
+        <div class="seg" id="cbSort" role="group" aria-label="정렬"><button type="button" data-v="asc">오래된 날짜부터</button><button type="button" data-v="desc">최근 날짜부터</button></div></div>
+      <p class="hint" style="margin:0;font-size:12px">명세서와 맞춰 본 거래는 왼쪽 칸을 체크하세요. 체크한 건은 흐리게, 아직 안 본 건은 진하게 보입니다(이 청구에 저장되어 다른 기기에서도 보임).</p>
       <div class="ledger" id="cbIn"></div>
       <details id="cbNearBox" hidden><summary style="cursor:pointer;font-weight:600;margin:6px 0">경계 날짜 거래 확인 <span style="font-weight:400;color:var(--muted);font-size:12.5px">— 차이가 날 때만: 청구 기간 앞뒤 7일 안의 거래 중 명세서에 있는 것</span></summary>
       <div class="ledger" id="cbNear"></div></details>
@@ -3503,7 +3506,10 @@ async function applyCatRename(type, map){
   for(const k of plansCh){ try{ await plansRef.doc(k).set({ym:k,out:plans[k].out,inc:plans[k].inc}); }catch(_){} }
   if(accCh) await saveAccounts();
 }
-/* ---------- 카드 대금 맞추기(대사) ---------- */
+/* ---------- 카드 대금 맞추기(명세서와 대조) ---------- */
+let cbSeenDraft={}, cbSeenT=null;   /* 확인 체크: 청구가 저장돼 있으면 그 청구(accounts.bills[].seen)에, 아니면 저장할 때 함께 */
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(_){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(_){} }
 const FEE_CAT="카드-수수료·연회비";
 let cbAdj=[];
 function cardCodes(){ return config.methods.filter(m=>kindOf(m)==="card" && +((resolve(m.code)||{}).pay||0)).map(m=>m.code); }
@@ -3568,17 +3574,25 @@ function openCB(card, d){
 function renderCB(){
   const card=$("cbCard").value, d=$("cbDate").value; if(!card||!d) return;
   $("cbDel").hidden=!(accounts.bills||[]).some(b=>b.card===card&&b.d===bizDay(d));
-  const inc=cbTx(card,d).sort((a,b)=>a.d.localeCompare(b.d)), calc=sumOf(inc), got=+($("cbAmt").value.replace(/[^\d]/g,""))||0;
+  const desc=lsGet("cbSortDesc")==="1", byD=(a,b)=>desc?(b.d.localeCompare(a.d)||(b.ts||0)-(a.ts||0)):(a.d.localeCompare(b.d)||(a.ts||0)-(b.ts||0)); segSet("cbSort",desc?"desc":"asc");
+  const inc=cbTx(card,d).sort(byD), calc=sumOf(inc), got=+($("cbAmt").value.replace(/[^\d]/g,""))||0;
   /* 청구 기간(지난달 1일~말일) 경계 앞뒤 7일 안에서 다른 청구로 계산된 거래: 날짜를 잘못 적었거나 카드사 매입이 늦은 경우만 찾습니다 */
   const pm=ymAdd(d.slice(0,7),-1), [py,pmo]=pm.split("-").map(Number), pS=pm+"-01", pE=pm+"-"+pad(lastDay(py,pmo));
   const sh=(iso,n)=>{ const x=new Date(iso+"T00:00"); x.setDate(x.getDate()+n); return x.getFullYear()+"-"+pad(x.getMonth()+1)+"-"+pad(x.getDate()); };
-  const near=allTx().filter(t=>t.t==="out" && payCode(t)===card && !t.ac && effDate(t)!==d && ((t.d>=sh(pS,-7)&&t.d<pS) || (t.d>pE&&t.d<=sh(pE,7)))).sort((a,b)=>a.d.localeCompare(b.d));
+  const near=allTx().filter(t=>t.t==="out" && payCode(t)===card && !t.ac && effDate(t)!==d && ((t.d>=sh(pS,-7)&&t.d<pS) || (t.d>pE&&t.d<=sh(pE,7)))).sort(byD);
   const adjSum=cbAdj.reduce((a,x)=>a+(+x.amt||0),0), diff=got? got-calc-adjSum : 0, tbuAmt=sumOf(inc.filter(t=>t.tbu));
   $("cbSum").className = !got ? "hint" : diff===0 ? "hint" : "hint warn";
   $("cbSum").innerHTML = `앱이 계산한 ${+d.slice(5,7)}/${+d.slice(8)} 청구 <b class="num">${won(calc)}</b> (${inc.length}건)` + (got ? ` · 실제 청구 <b class="num">${won(got)}</b> · ${diff===0?(tbuAmt?`<b>✓ 청구액과 맞음</b> · 그중 <b style="color:var(--warn)">미확인 차액(TBU) ${won(tbuAmt)}</b> — 찾은 거래를 아래에서 기록하면 그만큼 줄어듭니다`:"<b>✓ 맞습니다</b>"):`차이 <b class="num">${diff>0?"+":"−"}${won(Math.abs(diff))}</b> ${diff>0?"— 앱에 빠진 금액이 있습니다":"— 앱에 더 들어간 거래가 있습니다"}`}` : " · 실제 청구액을 넣어 주세요");
-  const row=(t,btn)=>`<div class="cb-row"><button type="button" class="lnk" data-open="${t.d.slice(0,7)}|${esc(t.id)}"><span class="num" style="color:var(--muted)">${t.d.slice(5).replace("-","/")}</span> ${esc(t.desc||t.cat||"")} <span style="color:var(--muted);font-size:12px">${t._n?`<b>할부 ${t._i}/${t._n}회 (총 ${won(t._full)})</b> · `:""}${esc(t.cat||"")}${t.tbu?" · <b style=\"color:var(--warn)\">미확인 차액 — 위 ‘찾은 거래 기록’으로 넣으면 그만큼 줄어듭니다</b>":t.bill?" · 청구 직접 지정":""}</span></button><b class="num">${won(t.amt)}</b>${btn}</div>`;
+  const bEnt=(accounts.bills||[]).find(b=>b.card===card&&b.d===bizDay(d)), seen=new Set((bEnt&&bEnt.seen)||cbSeenDraft[card+"|"+bizDay(d)]||[]), ckKey=t=>t.id+(t._n?"#"+t._i:"");
+  const ck=t=>t.tbu?`<span></span>`:`<input type="checkbox" class="cbck" data-ck="${esc(ckKey(t))}" ${seen.has(ckKey(t))?"checked":""} aria-label="명세서와 확인함">`;
+  const row=(t,btn,withCk)=>`<div class="cb-row${withCk?" ck":""}${withCk&&seen.has(ckKey(t))?" seen":""}">${withCk?ck(t):""}<button type="button" class="lnk" data-open="${t.d.slice(0,7)}|${esc(t.id)}"><span class="num" style="color:var(--muted)">${t.d.slice(5).replace("-","/")}</span> ${esc(t.desc||t.cat||"")} <span style="color:var(--muted);font-size:12px">${t._n?`<b>할부 ${t._i}/${t._n}회 (총 ${won(t._full)})</b> · `:""}${esc(t.cat||"")}${t.tbu?" · <b style=\"color:var(--warn)\">미확인 차액 — 위 ‘찾은 거래 기록’으로 넣으면 그만큼 줄어듭니다</b>":t.bill?" · 청구 직접 지정":""}</span></button><b class="num">${won(t.amt)}</b>${btn}</div>`;
   const nextD=payDateOf(card, ymAdd(d.slice(0,7),1));
-  $("cbIn").innerHTML = inc.length ? inc.map(t=>row(t, t.tbu||t._n?"":`<button type="button" class="btn small" title="${t.bill?"이 거래를 이번 청구에 묶어 둔 지정을 풉니다. 그러면 사용한 날짜 기준 청구(그다음 달 결제일)로 돌아갑니다. 거래를 지우는 것이 아닙니다.":"명세서에 없는 거래를 다음 달 청구로 넘깁니다."}" data-bill="${t.d.slice(0,7)}|${esc(t.id)}|${t.bill?"":nextD}">${t.bill?"청구 지정 풀기":"다음 청구로"}</button>`)).join("") : `<div class="foot">이 결제일로 계산된 거래가 없습니다.</div>`;
+  { const keys=inc.filter(t=>!t.tbu).map(ckKey), n=keys.filter(k=>seen.has(k)).length, amtSeen=sumOf(inc.filter(t=>!t.tbu&&seen.has(ckKey(t)))), amtAll=sumOf(inc.filter(t=>!t.tbu));
+    $("cbChkSum").textContent = keys.length ? `· 확인 ${n}/${keys.length}건 (${won(amtSeen)}) · 남은 ${keys.length-n}건 ${won(amtAll-amtSeen)}` : ""; }
+  $("cbIn").innerHTML = inc.length ? inc.map(t=>row(t, t.tbu||t._n?"":`<button type="button" class="btn small" title="${t.bill?"이 거래를 이번 청구에 묶어 둔 지정을 풉니다. 그러면 사용한 날짜 기준 청구(그다음 달 결제일)로 돌아갑니다. 거래를 지우는 것이 아닙니다.":"명세서에 없는 거래를 다음 달 청구로 넘깁니다."}" data-bill="${t.d.slice(0,7)}|${esc(t.id)}|${t.bill?"":nextD}">${t.bill?"청구 지정 풀기":"다음 청구로"}</button>`, true)).join("") : `<div class="foot">이 결제일로 계산된 거래가 없습니다.</div>`;
+  $("cbIn").querySelectorAll("[data-ck]").forEach(c=>c.onchange=()=>{ const k=card+"|"+bizDay(d); const b=(accounts.bills||[]).find(x=>x.card===card&&x.d===bizDay(d)), L=new Set((b&&b.seen)||cbSeenDraft[k]||[]);
+    c.checked?L.add(c.dataset.ck):L.delete(c.dataset.ck); if(b){ b.seen=[...L]; clearTimeout(cbSeenT); cbSeenT=setTimeout(()=>saveAccounts().catch(()=>{}),800); } else cbSeenDraft[k]=[...L];
+    renderCB(); });
   $("cbNearBox").hidden = !(got && diff!==0) || !near.length;
   $("cbDone").textContent = !got ? "청구액 저장" : diff>0 ? `저장 (차액 ${won(diff)}은 TBU 지출로)` : diff<0 ? "청구액 저장 (앱 쪽이 더 많음 — 확인 필요)" : tbuAmt ? "저장 (TBU는 찾는 대로 줄어듭니다)" : "확인 완료로 표시";
   $("cbNear").innerHTML = near.length ? near.map(t=>row(t, `<span style="font-size:12px;color:var(--muted)">${+effDate(t).slice(5,7)}/${+effDate(t).slice(8)} 청구</span> <button type="button" class="btn small" data-bill="${t.d.slice(0,7)}|${esc(t.id)}|${d}">이번 청구에 넣기</button>`)).join("") : `<div class="foot">청구 기간 앞뒤 7일 안에 다른 청구로 계산된 거래가 없습니다.</div>`;
@@ -3629,12 +3643,14 @@ $("cbDel").onclick=async()=>{ const b=$("cbDel"), card=$("cbCard").value, d=bizD
   accounts.bills=(accounts.bills||[]).filter(x=>!(x.card===card&&x.d===d)); const touched=new Set();
   cbTx(card,d).filter(t=>t.tbu).forEach(t=>{ const k=t.d.slice(0,7); months[k]=monthTx(k).filter(x=>x.id!==t.id); touched.add(k); });
   closeOv("cbOv"); render(); await saveAccounts(); await saveMonths(touched); showUndo("청구 기록과 그 미확인 차액을 지웠습니다."); };
+segBind("cbSort", v=>{ lsSet("cbSortDesc", v==="desc"?"1":"0"); renderCB(); });
 $("cbDone").onclick=async()=>{ beginUndo();
   const card=$("cbCard").value, d=bizDay($("cbDate").value), got=+($("cbAmt").value.replace(/[^\d]/g,""))||0; if(!got){ $("cbAmt").focus(); return; }
   /* 남은 차액은 늘 지출로: 미확인 차액(TBU) 한 건으로 기록하고, 찾은 거래를 넣을 때마다 저절로 줄입니다 */
   const tb=await addTBU(card,d,got);
   const calc=sumOf(cbTx(card,d)), tbuLeft=sumOf(cbTx(card,d).filter(t=>t.tbu));
-  accounts.bills=(accounts.bills||[]).filter(b=>!(b.card===card&&b.d===d)).concat([{card,d,amt:got,ok:got===calc&&!tbuLeft,ts:Date.now()}]);
+  { const old=(accounts.bills||[]).find(b=>b.card===card&&b.d===d), seen=(old&&old.seen)||cbSeenDraft[card+"|"+d]||[];
+    accounts.bills=(accounts.bills||[]).filter(b=>!(b.card===card&&b.d===d)).concat([{card,d,amt:got,ok:got===calc&&!tbuLeft,ts:Date.now(),...(seen.length?{seen}:{})}]); }
   closeOv("cbOv"); render(); await saveAccounts(); await syncTBUSave(); showUndo("청구액을 저장했습니다.");
   showNotice(tb ? `청구액을 저장하고, 차액 ${won(tb)}을 ‘미확인 차액(TBU)’ 지출로 기록했습니다. 장부에서 이 기록을 열어 찾은 거래를 떼어 내면 남은 금액이 TBU로 남습니다.` : got===calc ? (tbuLeft?`청구액을 저장했습니다. 미확인 차액 ${won(tbuLeft)}이 남아 있습니다.`:`${card} ${+d.slice(5,7)}/${+d.slice(8)} 청구액이 장부와 맞습니다.`) : `청구액을 저장했습니다. 앱 쪽이 ${won(calc-got)} 더 많습니다. 이번 청구에 들어가지 않을 거래를 ‘다음 청구로’ 옮겨 주세요.`);
 };
