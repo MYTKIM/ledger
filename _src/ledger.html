@@ -393,6 +393,7 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:12.5px;pad
 .pb li.rc .l{color:var(--warn)} .pb .s{grid-column:2;font-size:11.5px;color:var(--muted);line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
 .xf-list{display:grid;gap:10px}
 .cb-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:7px 10px;border-top:1px solid var(--line)}
+.btn.on{border-color:var(--focus);color:var(--focus);font-weight:600}
 .cbm{display:flex;align-items:center;gap:6px;min-width:0} .cbm .lnk{flex:1;min-width:0}
 .cbd{width:auto;flex:none;padding:2px 4px;font-size:12.5px;border:1px dashed var(--line);border-radius:6px;background:transparent;color:var(--muted);font-family:inherit;cursor:pointer}
 .cbd:hover,.cbd:focus{border-style:solid;border-color:var(--ink);color:var(--ink)}
@@ -733,6 +734,7 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:12.5px;pad
         <div class="f"><label for="iDate">날짜</label><input id="iDate" type="date" required></div>
         <div class="f"><label for="iAmt">금액 (원)</label><input id="iAmt" class="big" inputmode="numeric" placeholder="0" required></div>
       </div>
+      <div class="f" id="entRow"><span class="lbl">귀속 <small style="font-weight:400;color:var(--muted)">고른 쪽 기본 계정이 먼저 선택되고 그쪽 계정이 목록 위에 옵니다</small></span><span class="seg" id="entInSeg"><button type="button" data-v="corp" aria-pressed="false">법인</button><button type="button" data-v="me" aria-pressed="true">개인</button></span></div>
       <div class="f" id="fxRow"><label class="check" style="font-size:13px"><input type="checkbox" id="iFxOn" style="width:auto"> 외화로 입력 (달러·위안 등)</label>
         <div class="brow" id="fxBox" hidden style="margin-top:6px">
           <label class="fld" style="flex:0 1 150px">통화<select id="iCur"></select></label>
@@ -747,7 +749,6 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:12.5px;pad
       <div class="f" id="t2Row" hidden><label style="display:flex;gap:8px;align-items:center;font-size:13.5px"><input type="checkbox" id="iT2" style="width:auto"> <span><b>십2조</b> <small style="color:var(--muted)">홈의 ‘십2조’ 칸에 따로 모아 이번 달·분기·올해 합계로 보여 줍니다 (법인·개인 모두)</small></span></label></div>
       <div class="f" id="spRow" hidden><label class="chk" style="display:flex;gap:8px;align-items:center;font-size:13.5px"><input type="checkbox" id="iXavg" style="width:auto"> <span><b>평균에서 빼기</b> (특별 지출) <small style="color:var(--muted)">합계·계정·예산에는 그대로 잡히고, 생활비 평균·예상 지출·순흐름에서만 빠집니다</small></span></label>
         <div style="font-size:12.5px;color:var(--muted);margin-top:4px" id="spCatTxt"></div></div>
-      <div class="f" id="entRow"><span class="lbl">귀속 <small style="font-weight:400;color:var(--muted)">고른 쪽 계정이 목록 위에 옵니다</small></span><span class="seg" id="entInSeg"><button type="button" data-v="corp" aria-pressed="false">법인</button><button type="button" data-v="me" aria-pressed="true">개인</button></span></div>
       <div class="f"><label for="iCat">계정 (지출 항목)</label><select id="iCat"></select><div class="hint" id="budHint" hidden style="margin-top:6px;font-size:12.5px"></div></div>
       <div class="two" id="moveRow" hidden>
         <div class="f"><label for="iFrom">보낸 계좌</label><select id="iFrom"></select></div>
@@ -3317,7 +3318,7 @@ function renderCats(){
         rows+=`<div class="cat-sg" data-drag="node" data-key="${esc(sp)}"><div class="cat-sub" draggable="true" data-drag="node" data-key="${esc(sp)}"><button type="button" class="tg" data-tg="${esc(sp)}" aria-expanded="${so}" aria-label="${so?"접기":"펼치기"}">${so?"▾":"▸"}</button><span class="drag" title="끌어서 소그룹 순서 바꾸기">⋮⋮</span><span class="snm">${esc(sg[1])}</span><span class="cnt" style="font-weight:400">${sl.length}개 · ${sn?`<span class="cnt-link"${dtAttr({k:"cat",v:sl,t:type,ym:allYms(),lbl:sp+" 전체"})}>${sn}건</span>`:"0건"}</span><span class="acts" style="margin-left:auto"><button type="button" class="mv" data-step="node|${esc(sp)}|-1" aria-label="위로">↑</button><button type="button" class="mv" data-step="node|${esc(sp)}|1" aria-label="아래로">↓</button>${btn("addin",sp,"하위 추가")}${btn("addto",sp,"계정 넣기")}${btn("rengrp",sp,"소그룹 이름 바꾸기")}</span></div><div class="cat-sb" ${so?"":"hidden"}>`; }
       else if(sg.length<3 && lastSub!==null){ rows+=`</div></div>`; lastSub=null; }
       const label = sg.length>=3 ? sg.slice(2).join(" › ") : sg.length===2 ? sg[1] : "(그룹 자체)";
-      rows+=`<div class="cat-l ${sg.length>=3?"d3":""}" draggable="true" data-drag="item" data-key="${esc(c)}"><span class="drag" title="끌어서 순서 바꾸기">⋮⋮</span><span class="nm">${esc(label)}${catFlag(type,c)}</span>${use[c]?`<span class="cnt cnt-link"${dtAttr({k:"cat",v:c,t:type,ym:allYms(),lbl:c})} title="마지막 기록 ${esc(lastUse[c]||"")}">${use[c]}건 · ${lastUse[c]?lastUse[c].slice(2,4)+"."+lastUse[c].slice(5,7):""}</span>`:`<span class="cnt">기록 없음</span>`}<span class="acts"><button type="button" class="mv" data-step="item|${esc(c)}|-1" aria-label="위로">↑</button><button type="button" class="mv" data-step="item|${esc(c)}|1" aria-label="아래로">↓</button><button type="button" class="btn small bbadge" data-bud="${esc(c)}" title="이 계정의 ${type==="in"?"계획":"예산"} 정하기·고치기">${budBadge(type,c)?esc(budBadge(type,c)):(type==="in"?"+ 계획":"+ 예산")}</button>${catSegs(c).length===2&&!use[c]?btn("asgrp",c,"소그룹으로 바꾸기"):""}${btn("edit",c,"고치기")}${btn("move",c,"옮기기")}${btn("merge",c,"합치기")}${btn("del",c,"삭제")}</span></div><div class="cat-edit" data-for="${esc(c)}" hidden></div>`;
+      rows+=`<div class="cat-l ${sg.length>=3?"d3":""}" draggable="true" data-drag="item" data-key="${esc(c)}"><span class="drag" title="끌어서 순서 바꾸기">⋮⋮</span><span class="nm">${esc(label)}${catFlag(type,c)}</span>${use[c]?`<span class="cnt cnt-link"${dtAttr({k:"cat",v:c,t:type,ym:allYms(),lbl:c})} title="마지막 기록 ${esc(lastUse[c]||"")}">${use[c]}건 · ${lastUse[c]?lastUse[c].slice(2,4)+"."+lastUse[c].slice(5,7):""}</span>`:`<span class="cnt">기록 없음</span>`}<span class="acts"><button type="button" class="mv" data-step="item|${esc(c)}|-1" aria-label="위로">↑</button><button type="button" class="mv" data-step="item|${esc(c)}|1" aria-label="아래로">↓</button><button type="button" class="btn small bbadge" data-bud="${esc(c)}" title="이 계정의 ${type==="in"?"계획":"예산"} 정하기·고치기">${budBadge(type,c)?esc(budBadge(type,c)):(type==="in"?"+ 계획":"+ 예산")}</button>${type==="out"?defStarBtn(c):""}${catSegs(c).length===2&&!use[c]?btn("asgrp",c,"소그룹으로 바꾸기"):""}${btn("edit",c,"고치기")}${btn("move",c,"옮기기")}${btn("merge",c,"합치기")}${btn("del",c,"삭제")}</span></div><div class="cat-edit" data-for="${esc(c)}" hidden></div>`;
     });
     if(lastSub!==null) rows+=`</div></div>`;
     const open=catOpen.has(type+":"+g);
@@ -3364,7 +3365,11 @@ async function catDelDo(type,arg,info){ if(type==="in") config.inCats=config.inC
 function budBadge(type,c){ const L=budgets.items.filter(b=>b.key===bKey(type,c)); if(!L.length) return "";
   if(L.length===1){ const b=L[0]; return (isFx(b)?fxTxt(b.cur,b.amount):won(+b.amount||0))+(b.period==="month"?"/월":b.period==="year"?"/년":"/회"); }
   return `${L.length}개 · 월 ${won(L.reduce((a,b)=>a+monthEq(b),0))}`; }
+function defStarBtn(c){ const side=catSide("out",c), on=defCatFor(side)===c;
+  return `<button type="button" class="btn small${on?" on":""}" data-act="defcat" data-arg="${esc(c)}" title="${on?`새 기록에서 ${side==="corp"?"법인":"개인"}을 고르면 처음 선택되는 계정입니다`:`새 기록에서 ${side==="corp"?"법인":"개인"}을 고를 때 이 계정이 먼저 선택되게 합니다`}">${on?"★ 기본":"☆ 기본으로"}</button>`; }
 function catAction(act, arg, el){
+  if(act==="defcat"){ const side=catSide("out",arg); if(defCatFor(side)===arg) return; config.defCat={...(config.defCat||{}), [side]:arg}; renderCats(); saveConfig();
+    catMsg(`새 기록에서 <b>${side==="corp"?"법인":"개인"}</b>을 고르면 ‘${esc(arg)}’ 계정이 먼저 선택됩니다.`); return; }
   const type=catType, use=catUse(type);
   /* 소그룹 만들기: 대그룹 안에서 이름을 정하고, 넣을 계정을 골라 한 번에 옮김 (예: 생활비-식비 → 생활비-가족-식비) */
   if(act==="mksub" || act==="addto" || act==="asgrp"){
@@ -3502,6 +3507,7 @@ async function applyCatRename(type, map){
   if(type!=="in"){ (accounts.xfers||[]).forEach(x=>{ if(x.cat && map[x.cat]!==undefined){ x.cat=map[x.cat]; accCh=true; } else if(!x.cat && x.name && map[x.name]!==undefined){ x.cat=map[x.name]; accCh=true; } });
     (accounts.people||[]).forEach(P=>{ if(P.cats && P.cats.some(c=>map[c]!==undefined)){ P.cats=[...new Set(P.cats.map(c=>map[c]!==undefined?map[c]:c))]; accCh=true; } }); }
   if(config.catAuto) Object.keys(map).forEach(c=>{ delete config.catAuto[type+"|"+c]; });
+  if(type!=="in" && config.defCat) Object.keys(config.defCat).forEach(k=>{ const v=config.defCat[k]; if(v && map[v]!==undefined) config.defCat[k]=map[v]; });
   render();
   await saveMonths(touched);
   await saveConfig();
@@ -3820,7 +3826,15 @@ function fillCatSelect(type, val, own){
           html+=`<option value="${esc(c)}">${esc(sg.length>=3?sg.slice(2).join(" › "):sg.length===2?sg[1]:c)}</option>`; });
         return html+(cur!==null?`</optgroup>`:""); }).join("");
   if(val) sel.value=val;
+  else if(type==="out" && side){ const d=defCatFor(side); if(d) sel.value=d; }
+  /* 계정이 바뀌었으면 계정에 딸린 안내(특별 지출 규칙·예산)도 새 계정으로 */
+  if(type==="out" && typeof form!=="undefined" && form && form.t==="out"){ try{ spUpd(); budHintUpd(); }catch(_){} }
 }
+/* 귀속별 시작 계정: 설정(계정과목 ★)에서 정한 것, 없으면 법인 MTG · 개인 코스트코 등 마트 */
+const DEF_CAT_KW={corp:/MTG/i, me:/코스트코/};
+function defCatFor(side){ const L=config.outCats||[], d=(config.defCat||{})[side];
+  if(d && L.includes(d) && catSide("out",d)===side) return d;
+  return L.find(c=>catSide("out",c)===side && DEF_CAT_KW[side].test(c)) || ""; }
 function fillMethods(){
   const box=$("iMethods");
   box.innerHTML=KINDS.map(([k,lbl])=>{ const ms=config.methods.filter(m=>kindOf(m)===k); return ms.length?`<span class="mgrp">${lbl}</span>`+ms.map(m=>`<button type="button" data-v="${esc(m.code)}" aria-pressed="${m.code===form.m?"true":"false"}">${esc(m.code)}<small>${esc(m.name)}</small></button>`).join(""):""; }).join("")
