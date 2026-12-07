@@ -1262,7 +1262,10 @@ const rebOf = t => t.reb && +t.reb.a>0 ? +t.reb.a : 0;
 /* 특별 지출: 합계·계정·예산 집행에는 그대로 넣고, 평균(생활비 평균·예상 지출·순흐름·전망)에서만 뺌.
    거래마다(xavg) 또는 계정 규칙(config.catNoAvg, 하위 계정 포함)으로 정함. 계정 규칙 지출은 예산 집행 일정으로 전망에 따로 더함 */
 const noAvgCat = c => (config.catNoAvg||[]).some(P=>under(c||"",catSegs(P)));
-const isSpecial = t => t.t==="out" && (!!t.xavg || noAvgCat(t.cat));   /* 이번 구매로 받은 적립(혜택). 실질 가격 = 상품 가격 − 적립 */
+/* 프로젝트 규칙: 프로젝트·행사 비용은 기본으로 평균에서 뺌(w.inAvg=true면 넣음). 거래마다 inavg=true로 이 거래만 다시 넣을 수 있음 */
+const pjRuleOn = id => id==="__new" ? true : !!id && !!wsOf(id) && !wsOf(id).inAvg;
+const xavgOf = t => !!t.xavg || (t.t==="out" && pjRuleOn(t.ws) && !t.inavg);   /* 거래 단위 제외(계정 규칙 빼고) */
+const isSpecial = t => t.t==="out" && (xavgOf(t) || noAvgCat(t.cat));   /* 이번 구매로 받은 적립(혜택). 실질 가격 = 상품 가격 − 적립 */
 function effects(t){
   const a=t.t==="out" ? mainAmt(t)+custA(t) : (+t.amt||0);
   if(t.t==="out" && partsOf(t).length){ const r=effectsMain(t,a); partsOf(t).forEach(p=>r.push({acct:acctOf(p.m), d:t.d, v:-(+p.a)})); return r.filter(e=>!NOT_ACCT(e.acct)||e===r[0]); }
@@ -1293,7 +1296,7 @@ function allTx(){ return [].concat(...Object.keys(months).map(monthTx)); }
 function refundOrig(t){ if(t.t!=="in" || !t.refundOf) return null; for(const k of Object.keys(months)){ const o=monthTx(k).find(x=>x.id===t.refundOf); if(o) return o.t==="out"?o:null; } return null; }
 const isRefundTx = t => !!refundOrig(t);
 function asStat(t){ const o=t.t==="in"&&t.refundOf?refundOrig(t):null; if(!o) return t;
-  return {...t, t:"out", amt:-(+t.amt||0), cat:o.cat, ent:o.ent, ws:o.ws, pe:o.pe, t2:o.t2, xavg:o.xavg, bf:o.bf, pur:o.pur, tax:o.tax, alloc:undefined, refundView:true}; }
+  return {...t, t:"out", amt:-(+t.amt||0), cat:o.cat, ent:o.ent, ws:o.ws, pe:o.pe, t2:o.t2, xavg:o.xavg, inavg:o.inavg, bf:o.bf, pur:o.pur, tax:o.tax, alloc:undefined, refundView:true}; }
 const isCorpCat = cat => /^지발연/.test(cat||"");
 const catSegs = c => String(c||"").split(/\s*-\s*/).map(x=>x.trim()).filter(Boolean);
 /* 계정과목 순서: 계정 목록에 저장된 순서 (계정과목 화면에서 끌어 옮기거나 ↑↓로 바꿈). 목록에 없는 것은 뒤에 가나다순 */
@@ -2021,6 +2024,7 @@ function renderWsEdit(){
       <label>승인예산 (원, 선택)<input data-i="${i}" data-k="budget" inputmode="numeric" value="${+w.budget?(+w.budget).toLocaleString("ko-KR"):""}" placeholder="예: 7,000,000"></label>
       <label>주관<select data-i="${i}" data-k="owner"><option value="corp"${(w.owner||"corp")==="corp"?" selected":""}>법인 (지속발전연구소)</option><option value="me"${w.owner==="me"?" selected":""}>개인</option></select></label>
       <label>상태<select data-i="${i}" data-k="status">${[["plan","계획"],["approved","승인"],["done","완료"]].map(([v,t])=>`<option value="${v}"${(w.status||"approved")===v?" selected":""}>${t}</option>`).join("")}</select></label>
+      <label class="check" style="grid-column:1/-1;font-size:13px;flex-direction:row;display:flex;gap:6px;align-items:center"><input type="checkbox" data-i="${i}" data-avg="1" style="width:auto"${w.inAvg?"":" checked"}> <span><b>이 프로젝트 비용은 평균에서 빼기</b> <small style="color:var(--muted)">생활비·계정 평균, 예상 지출, 6개월 예산 제안에서 뺌. 합계·예산 집행엔 그대로. 거래마다 다시 넣을 수 있음</small></span></label>
       <div style="grid-column:1/-1"><span style="font-size:12.5px;font-weight:600">실제 참가자</span> <small style="color:var(--muted)">전체 후보 중 이 프로젝트에 참가하는 사람만 체크</small><br>${[...new Set(pjCands().concat(pjPeopleOf(w)))].map(p=>`<label class="check" style="font-size:13px;margin-right:12px"><input type="checkbox" data-i="${i}" data-pp="${esc(p)}"${pjPeopleOf(w).includes(p)?" checked":""} style="width:auto"> ${esc(p)}</label>`).join("")}${pjPeopleOf(w).length?"":`<span class="hint warn" style="display:inline;padding:2px 6px">참가자 미지정</span>`}</div>
       <label>기타 참석자 수<input data-i="${i}" data-k="otherCount" inputmode="numeric" value="${+w.otherCount||""}" placeholder="0"></label>
       <label>기타 참석자 (선택, 쉼표로)<input data-i="${i}" data-k="others" value="${esc((w.others||[]).join(", "))}" placeholder="예: 외부강사, 가이드"></label>
@@ -2031,6 +2035,7 @@ function renderWsEdit(){
     else if(k==="others") w.others=el.value.split(/[,，]/).map(x=>x.trim()).filter(Boolean);
     else if(k==="otherCount") w.otherCount=+el.value.replace(/[^\d]/g,"")||0;
     else w[k]=el.value.trim(); });
+  $("wsList").querySelectorAll("[data-avg]").forEach(c=>c.onchange=()=>{ const w=wDraft[+c.dataset.i]; if(c.checked) delete w.inAvg; else w.inAvg=true; });
   $("wsList").querySelectorAll("[data-pp]").forEach(c=>c.onchange=()=>{ const w=wDraft[+c.dataset.i], p=c.dataset.pp, L=pjPeopleOf(w).filter(x=>x!==p); if(c.checked) L.push(p);
     const ord=[...new Set(pjCands().concat(L))]; w.people=ord.filter(x=>L.includes(x)); renderWsEdit(); });
   $("wsList").querySelectorAll("[data-k=otherCount],[data-k=others]").forEach(el=>el.addEventListener("change",()=>{ const t=$("wsList").querySelector(`[data-tot="${el.dataset.i}"]`); if(t) t.textContent=`총 참석인원 ${pjTotal(wDraft[+el.dataset.i])}명`; }));
@@ -2061,8 +2066,8 @@ function renderDash(){
   const base=[1,2,3].map(i=>ymAdd(keys[0],-i)).filter(k=>monthTx(k).length);
   const notes=[];
   if(base.length){
-    const B=agg(base); const bCat={}; sumBy(B.outs.filter(t=>!t.xavg),t=>t.cat||"미분류").forEach(([k,v])=>bCat[k]=v/base.length);
-    const cur=sumBy(A.outs.filter(t=>!t.xavg),t=>t.cat||"미분류").map(([k,v])=>[k,v/nMon,bCat[k]||0]).filter(r=>r[1]-r[2]>50000 && (!r[2]||r[1]/r[2]>1.3)).sort((a,b)=>(b[1]-b[2])-(a[1]-a[2])).slice(0,3);
+    const B=agg(base); const bCat={}; sumBy(B.outs.filter(t=>!xavgOf(t)),t=>t.cat||"미분류").forEach(([k,v])=>bCat[k]=v/base.length);
+    const cur=sumBy(A.outs.filter(t=>!xavgOf(t)),t=>t.cat||"미분류").map(([k,v])=>[k,v/nMon,bCat[k]||0]).filter(r=>r[1]-r[2]>50000 && (!r[2]||r[1]/r[2]>1.3)).sort((a,b)=>(b[1]-b[2])-(a[1]-a[2])).slice(0,3);
     cur.forEach(r=>notes.push(`<b>${esc(r[0])}</b> 월 ${won(r[1])} — 직전 ${base.length}개월 평균 ${won(r[2])}보다 <b class="bad">${won(r[1]-r[2])}</b> 많습니다.`));
   }
   const pend=allPending(); if(pend.length) notes.push(`법인에서 정산받을 돈 <b>${won(sumOf(pend))}</b> (${pend.length}건)이 남아 있습니다.`);
@@ -2205,7 +2210,7 @@ function computeSchLinks(){
   });
   return {occ, tx:txm, into};
 }
-function usedT(type,cat,ym,noSp){ let a=0; const hit=t=>(t.t===type || (type==="out" && toPerson(t)))&&(t.cat||"미분류")===cat&&!(noSp&&t.xavg);
+function usedT(type,cat,ym,noSp){ let a=0; const hit=t=>(t.t===type || (type==="out" && toPerson(t)))&&(t.cat||"미분류")===cat&&!(noSp&&xavgOf(t));
   monthTx(ym).map(asStat).forEach(t=>{ if(hit(t) && (SL.tx.get(t.id)||ym)===ym) a+=+t.amt||0; });
   (SL.into[ym]||[]).forEach(t=>{ if(hit(t)) a+=+t.amt||0; }); return a; }
 function budgetCatsT(type,ym){
@@ -2780,7 +2785,7 @@ $("fromPlanB").onclick=()=>{
 $("suggestB").onclick=()=>{
   const full=Object.keys(months).filter(k=>k<CUR_YM&&monthTx(k).length).sort().slice(-6); if(!full.length) return;
   const has=new Set(bDraft.items.map(b=>b.key));
-  const tot={}; full.forEach(k=>monthTx(k).forEach(t=>{ if(t.t===bT&&t.cat&&!isRecon(t)&&!t.xavg) tot[t.cat]=(tot[t.cat]||0)+(+t.amt||0); }));
+  const tot={}; full.forEach(k=>monthTx(k).forEach(t=>{ if(t.t===bT&&t.cat&&!isRecon(t)&&!xavgOf(t)) tot[t.cat]=(tot[t.cat]||0)+(+t.amt||0); }));
   Object.entries(tot).map(([c,v])=>[c,v/full.length]).filter(([c,v])=>v>=50000&&!has.has(bKey(bT,c))).sort((a,b)=>b[1]-a[1]).forEach(([c,v])=>bDraft.items.push({id:uid(),key:bKey(bT,c),period:"month",amount:r10k(v),mode:"spread",month:1,exec:"manual",acct:bT==="in"?(lastInAcct(c)||mainAcct()):mainAcct()}));
   renderBudEdit();
 };
@@ -4012,12 +4017,15 @@ function splitInfo(){ const amt=+($("iAmt").value.replace(/[^\d]/g,""))||0, P=pa
 $("partAdd").onclick=()=>{ partsDraft.push({m:(partMethods().find(m=>kindOf(m)==="gift")||{}).code||"", a:0}); renderParts(); };
 $("iReb").addEventListener("input",splitInfo);
 ["iChg","iDate"].forEach(id=>$(id).addEventListener("input",()=>updateHint(false))); $("iChgTo").addEventListener("change",()=>updateHint(false)); $("iAmt").addEventListener("input",()=>{ if(!$("splitBox").hidden) splitInfo(); });
-function spUpd(){ const c=$("iCat").value, on=noAvgCat(c), box=$("spCatTxt"), x=$("iXavg");
-  x.disabled=on; if(on) x.checked=true; else if(x.dataset.auto==="1"){ x.checked=!!form.xavg0; } x.dataset.auto=on?"1":"";
-  box.innerHTML = !c ? "" : on ? `‘${esc(c)}’ 계정은 늘 평균에서 뺍니다. <button type="button" class="linkish" id="spCatOff">규칙 끄기</button>`
-    : `<button type="button" class="linkish" id="spCatOn">‘${esc(c)}’ 계정은 늘 평균에서 빼기</button> <small>(정기적인 큰 지출이면 예산 설정에서 집행 일정으로 등록해 두면 전망에 날짜대로 잡힙니다)</small>`;
+function spUpd(){ const c=$("iCat").value, on=noAvgCat(c), box=$("spCatTxt"), x=$("iXavg"), wid=form.t==="out"?$("iWs").value:"", pj=!on && pjRuleOn(wid), W=wsOf(wid);
+  x.disabled=on; if(on) x.checked=true; else if(!form.xavgTouched){ x.checked = !!form.xavg0 || (pj && !form.inavg0); }
+  const pjTxt = pj ? `<b>‘${esc(W?W.name:($("iWsName").value||"새 프로젝트"))}’</b> 프로젝트 비용은 기본으로 평균에서 뺍니다(프로젝트 설정). 회사 전체에 쓸 물품·고객 미팅처럼 평소 비용이면 체크를 끄세요(이 거래만 평균에 넣음).${x.checked?"":` <b>→ 이 거래는 평균에 넣습니다.</b>`}<br>` : "";
+  box.innerHTML = !c ? pjTxt : on ? `‘${esc(c)}’ 계정은 늘 평균에서 뺍니다. <button type="button" class="linkish" id="spCatOff">규칙 끄기</button>`
+    : pjTxt+`<button type="button" class="linkish" id="spCatOn">‘${esc(c)}’ 계정은 늘 평균에서 빼기</button> <small>(정기적인 큰 지출이면 예산 설정에서 집행 일정으로 등록해 두면 전망에 날짜대로 잡힙니다)</small>`;
   const f=async on=>{ const L=new Set(config.catNoAvg||[]); on?L.add(c):L.delete(c); config.catNoAvg=[...L]; spUpd(); render(); await saveConfig(); showNotice(on?`‘${c}’ 계정은 이제 평균에서 뺍니다(하위 계정 포함).`:`‘${c}’ 계정을 다시 평균에 넣습니다.`); };
   const a=$("spCatOn"), b=$("spCatOff"); if(a) a.onclick=()=>f(true); if(b) b.onclick=()=>f(false); }
+$("iXavg").addEventListener("change",()=>{ form.xavgTouched=true; spUpd(); });
+$("iWs").addEventListener("change",()=>{ if(form.t==="out") spUpd(); });
 $("iCat").addEventListener("change",spUpd);
 /* ---------- 맡은 돈과 함께 보냄 ---------- */
 function custHold(name){ const P=personByName(name); if(!P) return 0; let h=personLedger(P).hold; if(form.custBase && form.custBase.p===name) h+=+form.custBase.a||0; return Math.max(0,h); }
@@ -4208,7 +4216,7 @@ function openTx(ym, id, force){
   fxFormSet(t&&t.fx?t.fx:null, !!(t&&t.fx));
   segSet("typeSeg", form.t); fillCatSelect(form.t, t ? t.cat : ""); segSet("entInSeg", form.ent);
   { const ef = t && t.t==="move" ? effects(t) : []; form.preSnap0=undefined; form.isEdit=!!t; form.baseTs=t?+t.ts||0:0; $("iPreSnap").checked=false; $("preSnapRow").hidden=true; form.custBase=t&&t.cust?{...t.cust}:null; custOpts(t&&t.cust?t.cust.p:""); $("iCustA").value=t&&custA(t)?custA(t).toLocaleString("ko-KR"):""; if(t&&custA(t)) $("iAmt").value=((+t.amt||0)+custA(t)).toLocaleString("ko-KR");
-    form.xavg0=!!(t&&t.xavg); $("iXavg").checked=form.xavg0; $("iT2").checked=!!(t&&t.t2); $("iXavg").dataset.auto="";
+    form.xavg0=!!(t&&t.xavg); form.inavg0=!!(t&&t.inavg); form.xavgTouched=false; $("iXavg").checked=form.xavg0; $("iT2").checked=!!(t&&t.t2); $("iXavg").dataset.auto="";
     partsDraft=t&&Array.isArray(t.parts)?t.parts.map(p=>({...p})):[]; $("iReb").value=t&&t.reb&&+t.reb.a?(+t.reb.a).toLocaleString("ko-KR"):"";
     acctOptions($("iRebTo"), (t&&t.reb&&t.reb.to) || (accounts.list.find(a=>a.kind==="point")||{}).name || "", true); renderParts(); $("splitBox").open=!!(t&&t.reb);
     form.useBack={}; if(t&&t.t==="out"){ partsOf(t).forEach(p=>form.useBack[p.m]=(form.useBack[p.m]||0)+(+p.a)); if(isGiftM(t.m)) form.useBack[t.m]=(form.useBack[t.m]||0)+mainAmt(t)+(+t.chg||0); }
@@ -4260,7 +4268,8 @@ $("txForm").onsubmit=async e=>{
     if(P.some(p=>p.m===form.m)){ $("splitBox").open=true; showNotice(`‘${form.m}’이(가) 두 번 들어갔습니다. 수단마다 한 번만 고르세요.`); return; }
     if(P.length) tx.parts=P; else delete tx.parts;
     const rb=form.t==="out"?(+($("iReb").value.replace(/[^\d]/g,""))||0):0; if(rb>0 && $("iRebTo").value) tx.reb={a:rb, to:$("iRebTo").value}; else delete tx.reb; }
-  if(form.t==="out" && $("iXavg").checked && !noAvgCat(tx.cat)) tx.xavg=true; else delete tx.xavg;
+  { const ck=form.t==="out"&&$("iXavg").checked, cr=noAvgCat(tx.cat), pj=form.t==="out"&&!cr&&pjRuleOn($("iWs").value); delete tx.xavg; delete tx.inavg;
+    if(form.t==="out" && !cr){ if(ck && !pj) tx.xavg=true; if(!ck && pj) tx.inavg=true; } }
   if(form.t==="out" && $("iT2").checked) tx.t2=true; else delete tx.t2;
   { const cp=$("iCustP").value, ca=+($("iCustA").value.replace(/[^\d]/g,""))||0;
     if(form.t==="out" && !$("custRow").hidden && cp && ca>0){ if(ca>=amt){ showNotice(`맡은 돈(${won(ca)})이 보낸 금액(${won(amt)})보다 작아야 합니다. 맡은 돈만 보냈다면 ‘이체·정산’에서 보낸 곳을 내 통장, 받은 곳을 ${cp}(으)로 기록하세요.`); return; } tx.amt=amt-ca; tx.cust={p:cp, a:ca}; }
