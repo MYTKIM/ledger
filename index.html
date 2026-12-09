@@ -2437,8 +2437,8 @@ const pesOf=pid=>pjp.items.filter(x=>x.projectId===pid);
 function peBase(p){ const c=p.currency||"KRW"; return c==="KRW" ? Math.round(+p.amount||0) : Math.round((+p.amount||0)*(+p.forecastRate||fxRate(c))); }
 function peCalc(p){
   const cur=p.currency||"KRW", base=peBase(p), movedIn=(p.movedIn||[]).reduce((a,x)=>a+(+x.amt||0),0), target=base+movedIn;
-  const txs=allTx().map(asStat).filter(t=>t.pe===p.id && t.t==="out"), used=sumOf(txs);
-  const cancelled=p.status==="cancelled", closed=!!p.closedAt, autoDone=(p.mode||"single")!=="limit" && target>0 && used>=target, done=closed||autoDone;
+  const txs=allTx().map(asStat).filter(t=>t.pe===p.id && t.t==="out"), used=sumOf(txs), paid=sumOf(txs.filter(t=>!t.refundView)); /* 환불은 쓴 금액만 줄이고, 이미 다 낸 항목을 다시 '낼 돈'으로 열지 않음 */
+  const cancelled=p.status==="cancelled", closed=!!p.closedAt, autoDone=(p.mode||"single")!=="limit" && target>0 && paid>=target, done=closed||autoDone;
   const remaining=cancelled||done?0:Math.max(0,target-used), movedOut=p.movedTo?(+p.movedTo.amt||0):0;
   const unused=closed?Math.max(0,target-used-movedOut):0, overrun=Math.max(0,used-target);
   let fxVar=null, amtVar=null;
@@ -2459,7 +2459,7 @@ function pjFin(w){
 /* 승인예산 배분: 항목에 배정한 몫(취소 0, 마감은 실제 쓴 만큼, 나머지는 예정·사용 중 큰 쪽) + 남은 금액 = 예비비(자동).
    어느 항목에도 연결하지 않은 프로젝트 지출은 예비비에서 쓴 돈으로 봄. skipId·extra는 입력 중인 항목을 바꿔 계산할 때 */
 function pjAlloc(w, skipId, extra){ const items=pesOf(w.id).filter(p=>p.id!==skipId).map(p=>({p,c:peCalc(p)}));
-  const alloc=items.reduce((a,{p,c})=>a+(c.cancelled?0:p.closedAt?c.used:Math.max(c.target,c.used)),0)+(+extra||0);
+  const alloc=items.reduce((a,{p,c})=>a+(c.cancelled?0:c.done?c.used:Math.max(c.target,c.used)),0)+(+extra||0);
   const ids=new Set(pesOf(w.id).map(p=>p.id)), UL=allTx().map(asStat).filter(t=>t.ws===w.id && t.t==="out" && !(t.pe&&ids.has(t.pe))), unlinked=sumOf(UL);
   const budget=+w.budget||0, reserve=budget-alloc; return {budget, alloc, reserve, unlinked, unlinkedN:UL.length, reserveLeft:reserve-unlinked}; }
 function allYms(){ return Object.keys(months).filter(k=>monthTx(k).length).sort(); }
@@ -3000,8 +3000,8 @@ async function reconcileAll(){
         const diff=snapGap(acct,prev,s), t=diff>0?"in":"out", amt=Math.abs(diff);
         if(amt<1){ if(ex){ const k=ex.d.slice(0,7); months[k]=monthTx(k).filter(x=>x.id!==ex.id); touched.add(k); } continue; }
         const cat = ex && ex.t===t ? ex.cat : (t==="in" ? (s.inCat||defaultInCat(acct)) : (s.outCat||"미확인 지출"));
-        const want={...(ex?rcClean(ex):{}), id: ex?ex.id:"rc-"+s.ts, d:s.d, t, amt, cat, desc:`${acct} 잔액 맞춤 (${t==="in"?"이자 등":"빠진 지출"})`, m:"", ac:acct, ent:"me", src:"recon", snapTs:s.ts, ts: ex&&ex.ts||Date.now()};
-        if(ex && ex.amt===want.amt && ex.t===want.t && ex.cat===want.cat && ex.desc===want.desc && ex.snapTs===want.snapTs && ex.d===want.d && Object.keys(ex).every(k=>RC_KEYS.includes(k))) continue;
+        const want={...(ex?rcClean(ex):{}), id: ex?ex.id:"rc-"+s.ts, d:s.d, t, amt, cat, desc:`${acct} 잔액 맞춤 (${t==="in"?(cat===UNK_IN?"빠진 입금":"이자 등"):"빠진 지출"})`, m:"", ac:acct, ent:isCorpAcctName(acct)?"corp":"me", src:"recon", snapTs:s.ts, ts: ex&&ex.ts||Date.now()};
+        if(ex && ex.amt===want.amt && ex.t===want.t && ex.cat===want.cat && ex.ent===want.ent && ex.desc===want.desc && ex.snapTs===want.snapTs && ex.d===want.d && Object.keys(ex).every(k=>RC_KEYS.includes(k))) continue;
         if(ex){ const k=ex.d.slice(0,7); months[k]=monthTx(k).filter(x=>x.id!==ex.id); touched.add(k); }
         const k=s.d.slice(0,7); months[k]=monthTx(k).concat([want]); touched.add(k);
       }
@@ -3013,6 +3013,10 @@ function reconInfo(t){
   const ss=snapsOf(t.ac); const i=ss.findIndex(s=> t.snapTs ? s.ts===t.snapTs : s.d===t.d);
   if(i<1) return null; return {s:ss[i], prev:ss[i-1], diff:snapGap(t.ac, ss[i-1], ss[i])};
 }
+const UNK_IN="미확인 수입";
+function isCorpAcctName(n){ return accounts.list.some(a=>a.name===n && a.kind==="corp"); }
+/* 잔액이 늘었을 때 처음 고를 수입 항목: 법인 계좌이거나 10만 원 이상이면 '미확인 수입'(매출·입금을 나중에 찾아 기록), 아니면 이자 */
+function reconInCat(name,diff){ return isCorpAcctName(name) || Math.abs(diff||0)>=100000 ? UNK_IN : defaultInCat(name); }
 function defaultInCat(name){ if(/아내/.test(name)) return config.inCats.find(c=>/MH.*이자|명화.*이자/.test(c))||"기타"; if(/저수지/.test(name)) return "저수지 통장 이자"; return config.inCats.find(c=>/이자/.test(c))||"기타"; }
 let balReplace=true;
 /* 같은 날 이미 입력한 잔액이 있으면: 잘못 본 잔액을 바로잡는 것인지(기본), 그 뒤 새로 확인한 잔액인지 고릅니다 */
@@ -3031,18 +3035,18 @@ function calcBal(){
   h=replBox+h;
   if(!amt){ box.innerHTML=h; if($("bReplace")) $("bReplace").onchange=e=>{ balReplace=e.target.checked; calcBal(); }; return; }
   if(diff===0) h+=`<div class="hint">기록과 정확히 맞습니다.</div><div class="actions"><span></span><div class="r"><button class="btn primary" id="bRec">잔액 저장</button></div></div>`;
-  else h+=`<div class="choice"><div class="opt"><span><b>맞춤 기록으로 남기기 (권장)</b><br><span style="font-size:12px;color:var(--muted)">차이 ${won(Math.abs(diff))}을 ${diff>0?"수입":"지출"}으로 기록합니다. 나중에 빠진 거래를 넣으면 이 금액이 자동으로 줄고, 남는 차이(이자 등)만 남습니다. 차이가 늘면 수입, 줄면 지출로 저절로 바뀝니다.</span></span><span style="display:grid;gap:6px;flex:1;min-width:180px"><label style="font-size:11.5px;color:var(--muted)">늘었을 때 수입 항목<select id="bInCat">${config.inCats.map(c=>`<option${c===defaultInCat(name)?" selected":""}>${esc(c)}</option>`).join("")}</select></label><label style="font-size:11.5px;color:var(--muted)">줄었을 때 지출 항목<select id="bOutCat">${["미확인 지출"].concat(config.outCats.filter(c=>!isCorpCat(c))).map(c=>`<option>${esc(c)}</option>`).join("")}</select></label></span><button class="btn primary small" id="bRec">저장</button></div><div class="opt"><span>잔액만 저장하고 맞춤 기록은 남기지 않기</span><button class="btn small" id="bSave">잔액만 저장</button></div></div>`;
+  else h+=`<div class="choice"><div class="opt"><span><b>맞춤 기록으로 남기기 (권장)</b><br><span style="font-size:12px;color:var(--muted)">차이 ${won(Math.abs(diff))}을 ${diff>0?"수입":"지출"}으로 기록합니다. 매출 입금처럼 원인을 아직 모르면 <b>미확인 ${diff>0?"수입":"지출"}</b>으로 두고, 나중에 맞춤 기록을 눌러 ‘원인 거래 기록하기’로 찾아 넣으세요. 빠진 거래를 넣으면 이 금액이 자동으로 줄고, 남는 차이(이자 등)만 남습니다. 차이가 늘면 수입, 줄면 지출로 저절로 바뀝니다.</span></span><span style="display:grid;gap:6px;flex:1;min-width:180px"><label style="font-size:11.5px;color:var(--muted)">늘었을 때 수입 항목<select id="bInCat">${[UNK_IN].concat(config.inCats.filter(c=>c!==UNK_IN)).map(c=>`<option${c===reconInCat(name,diff)?" selected":""}>${esc(c)}</option>`).join("")}</select></label><label style="font-size:11.5px;color:var(--muted)">줄었을 때 지출 항목<select id="bOutCat">${["미확인 지출"].concat(config.outCats.filter(c=>c!=="미확인 지출" && isCorpCat(c)===isCorpAcctName(name))).map(c=>`<option>${esc(c)}</option>`).join("")}</select></label></span><button class="btn primary small" id="bRec">저장</button></div><div class="opt"><span>잔액만 저장하고 맞춤 기록은 남기지 않기</span><button class="btn small" id="bSave">잔액만 저장</button></div></div>`;
   box.innerHTML=h;
   if($("bReplace")) $("bReplace").onchange=e=>{ balReplace=e.target.checked; calcBal(); };
   if($("bSave")) $("bSave").onclick=()=>saveBal(name,d,amt,null);
-  if($("bRec") && !$("bInCat")) $("bRec").onclick=()=>saveBal(name,d,amt,{inCat:defaultInCat(name),outCat:"미확인 지출"});
+  if($("bRec") && !$("bInCat")) $("bRec").onclick=()=>saveBal(name,d,amt,{inCat:reconInCat(name,diff),outCat:"미확인 지출"});
   else if($("bRec")) $("bRec").onclick=()=>saveBal(name,d,amt,{inCat:$("bInCat").value,outCat:$("bOutCat").value});
 }
 async function saveBal(name,d,amt,rec){
   const sd=sameDaySnap(name,d);
   if(sd && balReplace) await delSnap(name, sd, true);
   const snap={d,bal:amt,ts:Date.now()};
-  if(rec){ snap.recon="auto"; snap.inCat=rec.inCat; snap.outCat=rec.outCat; if(rec.outCat && !config.outCats.includes(rec.outCat)){ config.outCats.push(rec.outCat); saveConfig(); } }
+  if(rec){ snap.recon="auto"; snap.inCat=rec.inCat; snap.outCat=rec.outCat; let ch=false; if(rec.outCat && !config.outCats.includes(rec.outCat)){ config.outCats.push(rec.outCat); ch=true; } if(rec.inCat && !config.inCats.includes(rec.inCat)){ config.inCats.push(rec.inCat); ch=true; } if(ch) saveConfig(); }
   else if(lastSnap(name,d)) snap.recon="none";
   (accounts.snaps[name]=accounts.snaps[name]||[]).push(snap);
   closeOv("balOv"); render();
