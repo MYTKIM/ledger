@@ -535,6 +535,13 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:12.5px;pad
       <div class="chart"><svg id="igTrend" viewBox="0 0 900 220" role="img" aria-label="수입 묶음별 월 추이"></svg></div>
       <div class="scroll-x" style="margin-top:10px"><table class="dt ig" id="igTbl"></table></div>
     </div>
+    <div class="panel" id="ogPanel">
+      <div class="ph"><h3>지출 묶음별 추이 <span class="aside" id="ogAside" style="font-weight:400;font-size:12.5px;color:var(--muted)"></span></h3><span style="display:flex;gap:8px;flex-wrap:wrap"><span class="seg" id="ogScope"><button type="button" data-v="all" aria-pressed="true">전체</button><button type="button" data-v="corp" aria-pressed="false">법인</button><button type="button" data-v="me" aria-pressed="false">개인</button></span><span class="seg" id="ogSeg"><button type="button" data-v="m" aria-pressed="true">월</button><button type="button" data-v="q" aria-pressed="false">분기</button><button type="button" data-v="h" aria-pressed="false">반기</button><button type="button" data-v="y" aria-pressed="false">연</button></span></span></div>
+      <p class="sub" id="ogSub"></p>
+      <div class="legend" id="ogLegend" style="margin:4px 0"></div>
+      <div class="chart"><svg id="ogTrend" viewBox="0 0 900 220" role="img" aria-label="지출 묶음별 추이"></svg></div>
+      <div class="scroll-x" style="margin-top:10px"><table class="dt ig" id="ogTbl"></table></div>
+    </div>
     <div class="two-col">
       <div class="panel">
         <h3>기간 지출 구성</h3>
@@ -2098,9 +2105,57 @@ function renderIncGroups(){ const svg=$("igTrend"); if(!svg) return; segSet("igS
   const all=B.map((b,i)=>G.reduce((a,g)=>a+M[i][g],0)), at=all.reduce((a,b)=>a+b,0);
   h+=`</tbody><tfoot><tr><td><b>합계</b></td>${all.map((v,i)=>`<td class="r num${B[i].cur?" cur":""}"><b>${num(v)}</b></td>`).join("")}<td class="r num"><b>${num(at)}</b></td><td class="r num">${num(at/n)}</td><td class="r num"><b>${num(ytdOf(()=>true))}</b></td></tr></tfoot>`;
   $("igTbl").innerHTML=h; }
+/* 지출 묶음: 법인은 '지발연-구독-…'의 둘째 칸(구독·MTG…), 개인은 첫 칸(생활비·기부…) */
+const OG_COLORS=["#2563EB","#16A34A","#F59E0B","#DB2777","#7C3AED","#0891B2","#DC2626","#65A30D","#EA580C","#0F766E","#A16207","#94A3B8"];
+const ogEnt = t => t.ent==="corp" ? "corp" : "me";
+function ogKey(t){ const sg=catSegs(t.cat||"미분류"); return t.ent==="corp" && isCorpCat(t.cat) ? (sg[1]||sg[0]||"기타") : (sg[0]||"기타"); }
+let ogMode=(()=>{ try{ return localStorage.getItem("ogMode")||"m"; }catch(_){ return "m"; } })(), ogScope=(()=>{ try{ return localStorage.getItem("ogScope")||"all"; }catch(_){ return "all"; } })();
+function renderOutGroups(){ const svg=$("ogTrend"); if(!svg) return; segSet("ogSeg", ogMode); segSet("ogScope", ogScope);
+  const B=igBuckets(ogMode), keys=B.flatMap(b=>b.ks), unitTxt={m:"월",q:"분기",h:"반기",y:"연"}[ogMode], EN={corp:"법인",me:"개인"};
+  const outs=k=>vis(monthTx(k)).map(asStat).filter(t=>t.t==="out" && (ogScope==="all" || ogEnt(t)===ogScope));
+  /* 쌓는 단위: 전체 = 법인/개인, 법인·개인 = 묶음 */
+  const stackKey = t => ogScope==="all" ? ogEnt(t) : ogKey(t);
+  const tot={}; keys.forEach(k=>outs(k).forEach(t=>{ const g=stackKey(t); tot[g]=(tot[g]||0)+(+t.amt||0); }));
+  const S = ogScope==="all" ? ["corp","me"].filter(g=>tot[g]) : Object.keys(tot).sort((a,b)=>tot[b]-tot[a]);
+  const col = g => ogScope==="all" ? (g==="corp"?"var(--corp)":"var(--me)") : OG_COLORS[Math.min(S.indexOf(g), OG_COLORS.length-1)];
+  const nm = g => ogScope==="all" ? EN[g] : g;
+  const M=B.map(b=>{ const o={}; S.forEach(g=>o[g]=0); b.ks.forEach(k=>outs(k).forEach(t=>{ const g=stackKey(t); o[g]=(o[g]||0)+(+t.amt||0); })); return o; });
+  $("ogAside").textContent=`최근 ${B.length}${ogMode==="m"?"개월":ogMode==="y"?"년":"개 "+unitTxt} · ${ogScope==="all"?"법인+개인":EN[ogScope]} · 환불 뺀 금액 · 단위 원`;
+  $("ogSub").textContent = ogScope==="all" ? "막대는 법인·개인으로 쌓고, 표에서 법인·개인 아래에 묶음별로 나눕니다. 법인·개인 단추로 그 안의 묶음·계정별 추이를 봅니다. 숫자를 누르면 거래를 봅니다."
+    : `${EN[ogScope]} 지출을 ${ogScope==="corp"?"‘지발연-○○’의 ○○(MTG·구독·통신 등)":"계정 첫 칸(생활비·기부 등)"} 묶음으로 쌓고, 표에서 묶음 아래에 계정별로 나눕니다. 숫자를 누르면 거래를 봅니다.`;
+  const max=Math.max(1,...M.map(o=>S.reduce((a,g)=>a+Math.max(0,o[g]||0),0)));
+  const W=900,top=12,base=190,bw=W/B.length,sc=v=>v/max*(base-top);
+  let sv=`<line x1="0" y1="${base}" x2="${W}" y2="${base}" style="stroke:var(--line)"/>`;
+  [0.5,1].forEach(f=>{ const yy=base-(base-top)*f; sv+=`<line x1="0" y1="${yy}" x2="${W}" y2="${yy}" style="stroke:var(--line)" stroke-dasharray="2 3" stroke-width=".7"/><text x="2" y="${yy-3}" font-size="11" style="fill:var(--muted)">${Math.round(max*f/10000).toLocaleString("ko-KR")}만</text>`; });
+  M.forEach((o,i)=>{ let y=base; const x=i*bw+bw*0.2, w=bw*0.6;
+    S.slice().reverse().forEach(g=>{ const h=sc(Math.max(0,o[g]||0)); if(h<=0) return; y-=h; sv+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" style="fill:${col(g)}" rx="1.5"><title>${B[i].lbl} ${esc(nm(g))} ${won(o[g])}</title></rect>`; });
+    sv+=`<text x="${x+w/2}" y="${base+16}" text-anchor="middle" font-size="12" style="fill:${B[i].cur?"var(--ink)":"var(--muted)"}" font-weight="${B[i].cur?700:400}">${B[i].short}</text>`; });
+  svg.innerHTML=sv;
+  $("ogLegend").innerHTML=S.map(g=>`<span><span class="dot" style="background:${col(g)}"></span>${esc(nm(g))}</span>`).join("");
+  const y0=curYM.slice(0,4), ytdK=Array.from({length:+curYM.slice(5)},(_,k)=>`${y0}-${pad(k+1)}`);
+  const ytdOf=f=>ytdK.reduce((a,k)=>a+outs(k).filter(f).reduce((x,t)=>x+(+t.amt||0),0),0);
+  const n=Math.max(1,B.filter((b,i)=>S.some(g=>M[i][g])).length), num=v=>v?Math.round(v).toLocaleString("ko-KR"):"—";
+  const cell=(v,spec,cur)=>`<td class="r num${cur?" cur":""}"${v&&spec?dtAttr(spec):""}>${num(v)}</td>`;
+  /* 표 줄: 1단(전체=법인/개인, 법인·개인=묶음) → 2단(전체=묶음, 법인·개인=계정) */
+  const sub = t => ogScope==="all" ? ogKey(t) : (t.cat||"미분류");
+  const L1={}; B.forEach((b,i)=>b.ks.forEach(k=>outs(k).forEach(t=>{ const a=stackKey(t), c=sub(t); const r=(L1[a]=L1[a]||{v:B.map(()=>0),kids:{}}); r.v[i]+=+t.amt||0; (r.kids[c]=r.kids[c]||B.map(()=>0))[i]+=+t.amt||0; })));
+  const spec=(f,ks,lbl,ent)=>({...f,t:"out",ym:ks,ent,lbl});
+  const f1 = a => ogScope==="all" ? {k:"all",v:"*"} : {k:"og",v:ogScope+"|"+a};
+  const f2 = (a,c) => ogScope==="all" ? {k:"og",v:a+"|"+c} : {k:"cat",v:c};
+  const e1 = a => ogScope==="all" ? a : ogScope;
+  let h=`<thead><tr><th>${ogScope==="all"?"법인·개인 · 묶음":"묶음 · 계정"}</th>${B.map(b=>`<th class="r${b.cur?" cur":""}">${b.short}</th>`).join("")}<th class="r">합계</th><th class="r">${unitTxt} 평균</th><th class="r">${y0}년 누계</th></tr></thead><tbody>`;
+  S.forEach(a=>{ const r=L1[a]; if(!r) return; const t1=r.v.reduce((x,y)=>x+y,0);
+    h+=`<tr class="igg"><td><span class="dot" style="background:${col(a)}"></span> <b>${esc(nm(a))}</b></td>${r.v.map((v,i)=>cell(v,spec(f1(a),B[i].ks,`${nm(a)} · ${B[i].lbl}`,e1(a)),B[i].cur)).join("")}${cell(t1,spec(f1(a),keys,`${nm(a)} · 표 기간 전체`,e1(a)))}<td class="r num">${num(t1/n)}</td>${cell(ytdOf(t=>stackKey(t)===a),spec(f1(a),ytdK,`${nm(a)} · ${y0}년`,e1(a)))}</tr>`;
+    Object.entries(r.kids).sort((x,y)=>y[1].reduce((p,q)=>p+q,0)-x[1].reduce((p,q)=>p+q,0)).forEach(([c,v])=>{ const t2=v.reduce((x,y)=>x+y,0); if(!t2) return;
+      h+=`<tr class="igc"><td>${esc(c)}</td>${v.map((x,i)=>cell(x,spec(f2(a,c),B[i].ks,`${c} · ${B[i].lbl}`,e1(a)),B[i].cur)).join("")}${cell(t2,spec(f2(a,c),keys,`${c} · 표 기간 전체`,e1(a)))}<td class="r num">${num(t2/n)}</td>${cell(ytdOf(t=>stackKey(t)===a&&sub(t)===c),spec(f2(a,c),ytdK,`${c} · ${y0}년`,e1(a)))}</tr>`; }); });
+  const all=M.map(o=>S.reduce((x,g)=>x+(o[g]||0),0)), at=all.reduce((x,y)=>x+y,0);
+  h+=`</tbody><tfoot><tr><td><b>합계</b></td>${all.map((v,i)=>`<td class="r num${B[i].cur?" cur":""}"><b>${num(v)}</b></td>`).join("")}<td class="r num"><b>${num(at)}</b></td><td class="r num">${num(at/n)}</td><td class="r num"><b>${num(ytdOf(()=>true))}</b></td></tr></tfoot>`;
+  $("ogTbl").innerHTML=h; }
+segBind("ogSeg", v=>{ ogMode=v; try{ localStorage.setItem("ogMode",v); }catch(_){} renderOutGroups(); });
+segBind("ogScope", v=>{ ogScope=v; try{ localStorage.setItem("ogScope",v); }catch(_){} renderOutGroups(); });
 segBind("igSeg", v=>{ igMode=v; try{ localStorage.setItem("igMode",v); }catch(_){} renderIncGroups(); });
 function renderDash(){
-  renderWs(); renderAvg(); renderIncGroups();
+  renderWs(); renderAvg(); renderIncGroups(); renderOutGroups();
   const keys=periodKeys(perMode,curYM), have=dataMonths(keys), nMon=Math.max(1,have.length);
   const A=agg(keys), P=agg(prevKeys(keys));
   const lbl = perMode==="1" ? `${+curYM.slice(5)}월` : perMode==="3" ? `${+keys[0].slice(5)}~${+curYM.slice(5)}월` : `${curYM.slice(0,4)}년 1~${+curYM.slice(5)}월`;
@@ -3318,7 +3373,7 @@ $("saveAcc").onclick=async()=>{
    누를 수 있는 곳에는 data-dt="{조건}"을 붙입니다.
    조건: k(cat 계정 | grp 그룹 | acct 계좌 | meth 결제수단), v(값 또는 값 목록), t(out|in), ym(달 목록), ent(all|corp|me), lbl(제목) */
 function methLabel(t){ if(t.m==="기타") return "기타 수단 (알리페이 등)"; if(!t.m) return "미지정"; const base=t.m+" · "+((methodOf(t.m)||{}).name||""); const v=effVia(t); return v ? `${base} → ${v}` : base; }
-function dtKey(k,t){ return k==="pe" ? (t.pe||"") : k==="wsnope" ? (t.ws && !(t.pe && peOf(t.pe) && peOf(t.pe).projectId===t.ws) ? t.ws : "") : k==="t2" ? (t.t2?"1":"") : k==="ig" ? (t.t==="in"?incGroup(t.cat):"") : k==="tithe" ? (t.cat===titheCat()?"1":"") : k==="all" ? "*" : k==="ws" ? (t.ws||"") : k==="cat" ? (t.cat||"미분류") : k==="grp" ? groupKey(t.cat) : k==="acct" ? txAcct(t) : methLabel(t); }
+function dtKey(k,t){ return k==="pe" ? (t.pe||"") : k==="wsnope" ? (t.ws && !(t.pe && peOf(t.pe) && peOf(t.pe).projectId===t.ws) ? t.ws : "") : k==="t2" ? (t.t2?"1":"") : k==="ig" ? (t.t==="in"?incGroup(t.cat):"") : k==="og" ? (t.t==="out"?ogEnt(t)+"|"+ogKey(t):"") : k==="tithe" ? (t.cat===titheCat()?"1":"") : k==="all" ? "*" : k==="ws" ? (t.ws||"") : k==="cat" ? (t.cat||"미분류") : k==="grp" ? groupKey(t.cat) : k==="acct" ? txAcct(t) : methLabel(t); }
 function dtAttr(spec){ return ` data-dt="${esc(JSON.stringify(spec))}" role="button" tabindex="0"`; }
 let dtl=null;
 function dtMatch(spec){
