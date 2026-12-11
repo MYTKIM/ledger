@@ -284,6 +284,7 @@ table.dt tfoot td{font-weight:600;border-top:1px solid var(--ink)}
 .todo{display:grid;gap:6px}
 .alloc{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end} .alc{display:grid;border:1px solid var(--line);border-radius:10px;padding:6px 12px;min-width:150px} .alc span{font-size:12px;color:var(--muted)} .alc b{font-size:17px} .alc small{font-size:11.5px;color:var(--muted)} .alc.bad{border-color:var(--warn)} .alc.bad b{color:var(--warn)}
 .t2c.due{border-color:var(--warn,#d97706);box-shadow:0 0 0 1px var(--warn,#d97706) inset} .t2t{margin-top:6px;font-size:12.5px} .t2t td,.t2t th{padding:3px 6px}
+body.wideview .wrap{max-width:none} body.wideview .chart svg{max-height:380px} table.ig{width:100%;font-size:13px} table.ig th,table.ig td{white-space:nowrap;padding-left:6px;padding-right:6px} table.ig td:first-child,table.ig th:first-child{position:sticky;left:0;background:var(--surface);z-index:1} table.ig td.r.cur{background:var(--sunk)}
 .igsel{font-size:12px;padding:2px 4px;width:auto;max-width:120px} table.ig tr.igc td{color:var(--muted);font-size:12.5px} table.ig tr.igc td:first-child{padding-left:22px} .vatl{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:2px;font-size:13px} .vatl li{display:flex;justify-content:space-between;gap:8px;padding:3px 4px;cursor:pointer;border-radius:6px} .vatl li:hover{background:var(--sunk)}
 .t2grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
 .t2c{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface)} .t2l{font-size:12.5px;color:var(--muted)}
@@ -528,7 +529,7 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:12.5px;pad
       <div class="scroll-x" style="margin-top:12px"><table class="dt" id="dMonthTbl"></table></div>
     </div>
     <div class="panel" id="igPanel">
-      <h3>수입 묶음별 추이 <span class="aside" style="font-weight:400;font-size:12.5px;color:var(--muted)">최근 12개월 · 부가세 뺀 금액 · 환불 제외</span></h3>
+      <div class="ph"><h3>수입 묶음별 추이 <span class="aside" id="igAside" style="font-weight:400;font-size:12.5px;color:var(--muted)"></span></h3><span class="seg" id="igSeg"><button type="button" data-v="m" aria-pressed="true">월</button><button type="button" data-v="q" aria-pressed="false">분기</button><button type="button" data-v="h" aria-pressed="false">반기</button><button type="button" data-v="y" aria-pressed="false">연</button></span></div>
       <p class="sub">지발연 매출 · 급여 · 금융소득 · MH 기여금 · 기타. 묶음은 설정 › 계정과목의 수입 계정마다 고를 수 있습니다. 숫자를 누르면 거래를 봅니다.</p>
       <div class="legend" id="igLegend" style="margin:4px 0"></div>
       <div class="chart"><svg id="igTrend" viewBox="0 0 900 220" role="img" aria-label="수입 묶음별 월 추이"></svg></div>
@@ -1238,7 +1239,7 @@ const mainAmt = t => (+t.amt||0) - partsOf(t).reduce((s,p)=>s+(+p.a),0);
 const vatA = t => t.t==="in" && +t.vat>0 ? +t.vat : 0;
 const VAT_P="@부가세";
 /* 수입 묶음: 계정과목 화면에서 계정마다 바꿀 수 있음(config.inGroup), 없으면 이름으로 */
-const INC_GROUPS=[["sales","지발연 매출","var(--c1)"],["pay","급여","var(--c3)"],["fin","금융소득","var(--c2)"],["mh","MH 기여금","var(--c4)"],["etc","기타","var(--c7)"]];
+const INC_GROUPS=[["sales","지발연 매출","#2563EB"],["pay","급여","#16A34A"],["fin","금융소득","#F59E0B"],["mh","MH 기여금","#DB2777"],["etc","기타","#94A3B8"]];
 function incGroupAuto(c){ c=c||""; return /명화|MH|아내/i.test(c)?"mh" : /매출/.test(c)?"sales" : /급여|상여/.test(c)?"pay" : /이자|배당|금융/.test(c)?"fin" : "etc"; }
 function incGroup(c){ const g=(config.inGroup||{})[c]; return g && INC_GROUPS.some(x=>x[0]===g) ? g : incGroupAuto(c); }
 const incGroupName = g => (INC_GROUPS.find(x=>x[0]===g)||[0,"기타"])[1];
@@ -2060,32 +2061,44 @@ $("wsSave").onclick=async()=>{
   wDraft.forEach(w=>{ if(!w.end||w.end<w.start) w.end=w.start; });
   config.workshops=wDraft; closeOv("wsOv"); render(); await saveConfig();
 };
-function renderIncGroups(){ const svg=$("igTrend"); if(!svg) return; const keys=[]; const [cy,cm]=curYM.split("-").map(Number);
-  for(let i=11;i>=0;i--){ let mm=cm-i, yy=cy; while(mm<1){mm+=12;yy--;} keys.push(yy+"-"+pad(mm)); }
-  const inc=k=>vis(monthTx(k)).map(asStat).filter(t=>t.t==="in"), G=INC_GROUPS.map(g=>g[0]);
-  const M=keys.map(k=>{ const L=inc(k), o={}; G.forEach(g=>o[g]=0); L.forEach(t=>o[incGroup(t.cat)]+=+t.amt||0); return o; });
+let igMode=(()=>{ try{ return localStorage.getItem("igMode")||"m"; }catch(_){ return "m"; } })();
+/* 기간 칸: 월 12개 · 분기 8개 · 반기 6개 · 연 5개 (모두 고른 달까지) */
+function igBuckets(mode){ const [cy,cm]=curYM.split("-").map(Number), ym=(y,m)=>y+"-"+pad(m), B=[];
+  if(mode==="m"){ for(let i=11;i>=0;i--){ let m=cm-i,y=cy; while(m<1){m+=12;y--;} B.push({lbl:`${String(y).slice(2)}.${pad(m)}`, ks:[ym(y,m)], short:`${m}월`}); } }
+  else if(mode==="q"){ let q=Math.floor((cm-1)/3), y=cy; for(let i=7;i>=0;i--){ let qq=q-i, yy=y; while(qq<0){qq+=4;yy--;} B.push({lbl:`${String(yy).slice(2)}년 ${qq+1}분기`, short:`${String(yy).slice(2)} Q${qq+1}`, ks:[1,2,3].map(k=>ym(yy,qq*3+k))}); } }
+  else if(mode==="h"){ let h=cm<=6?0:1, y=cy; for(let i=5;i>=0;i--){ let hh=h-i, yy=y; while(hh<0){hh+=2;yy--;} B.push({lbl:`${String(yy).slice(2)}년 ${hh?"하반기":"상반기"}`, short:`${String(yy).slice(2)} ${hh?"하":"상"}`, ks:Array.from({length:6},(_,k)=>ym(yy,hh*6+k+1))}); } }
+  else { for(let i=4;i>=0;i--){ const yy=cy-i; B.push({lbl:`${yy}년`, short:`${yy}`, ks:Array.from({length:12},(_,k)=>ym(yy,k+1))}); } }
+  B.forEach(b=>{ b.ks=b.ks.filter(k=>k<=curYM); b.cur=b.ks.includes(curYM); }); return B; }
+function renderIncGroups(){ const svg=$("igTrend"); if(!svg) return; segSet("igSeg", igMode);
+  const B=igBuckets(igMode), G=INC_GROUPS.map(g=>g[0]), keys=B.flatMap(b=>b.ks);
+  const inc=k=>vis(monthTx(k)).map(asStat).filter(t=>t.t==="in");
+  const M=B.map(b=>{ const o={}; G.forEach(g=>o[g]=0); b.ks.forEach(k=>inc(k).forEach(t=>o[incGroup(t.cat)]+=+t.amt||0)); return o; });
+  const unitTxt={m:"월",q:"분기",h:"반기",y:"연"}[igMode];
+  $("igAside").textContent=`최근 ${B.length}${igMode==="m"?"개월":igMode==="y"?"년":"개 "+unitTxt} · 부가세 뺀 금액 · 환불 제외 · 단위 원`;
   const max=Math.max(1,...M.map(o=>G.reduce((a,g)=>a+Math.max(0,o[g]),0)));
-  const W=900,H=220,top=12,base=190,bw=W/keys.length,sc=v=>v/max*(base-top);
+  const W=900,top=12,base=190,bw=W/B.length,sc=v=>v/max*(base-top);
   let s=`<line x1="0" y1="${base}" x2="${W}" y2="${base}" style="stroke:var(--line)"/>`;
-  [0.5,1].forEach(f=>{ const yy=base-(base-top)*f; s+=`<line x1="0" y1="${yy}" x2="${W}" y2="${yy}" style="stroke:var(--line)" stroke-dasharray="2 3" stroke-width=".7"/><text x="${W-2}" y="${yy-3}" text-anchor="end" font-size="11" style="fill:var(--muted)">${Math.round(max*f/10000).toLocaleString("ko-KR")}만</text>`; });
+  [0.5,1].forEach(f=>{ const yy=base-(base-top)*f; s+=`<line x1="0" y1="${yy}" x2="${W}" y2="${yy}" style="stroke:var(--line)" stroke-dasharray="2 3" stroke-width=".7"/><text x="2" y="${yy-3}" font-size="11" style="fill:var(--muted)">${Math.round(max*f/10000).toLocaleString("ko-KR")}만</text>`; });
   M.forEach((o,i)=>{ let y=base; const x=i*bw+bw*0.2, w=bw*0.6;
-    INC_GROUPS.forEach(([g,l,c])=>{ const h=sc(Math.max(0,o[g])); if(h<=0) return; y-=h; s+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" style="fill:${c}" rx="1.5"><title>${+keys[i].slice(5)}월 ${l} ${won(o[g])}</title></rect>`; });
-    const sel=keys[i]===curYM; s+=`<text x="${x+w/2}" y="${base+16}" text-anchor="middle" font-size="12" style="fill:${sel?"var(--ink)":"var(--muted)"}" font-weight="${sel?700:400}">${+keys[i].slice(5)}월</text>`; });
+    INC_GROUPS.forEach(([g,l,c])=>{ const h=sc(Math.max(0,o[g])); if(h<=0) return; y-=h; s+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" style="fill:${c}" rx="1.5"><title>${B[i].lbl} ${l} ${won(o[g])}</title></rect>`; });
+    s+=`<text x="${x+w/2}" y="${base+16}" text-anchor="middle" font-size="12" style="fill:${B[i].cur?"var(--ink)":"var(--muted)"}" font-weight="${B[i].cur?700:400}">${B[i].short}</text>`; });
   svg.innerHTML=s;
   $("igLegend").innerHTML=INC_GROUPS.map(([g,l,c])=>`<span><span class="dot" style="background:${c}"></span>${l}</span>`).join("");
-  const y0=curYM.slice(0,4), ytdK=keys.filter(k=>k.slice(0,4)===y0), cats={};
-  keys.forEach((k,i)=>inc(k).forEach(t=>{ const c=t.cat||"미분류"; (cats[c]=cats[c]||{g:incGroup(c),v:keys.map(()=>0)}).v[i]+=+t.amt||0; }));
-  const n=Math.max(1,keys.filter((k,i)=>G.some(g=>M[i][g])).length);
-  const cell=(v,spec)=>`<td class="r num"${v&&spec?dtAttr(spec):""}>${v?won(v):"—"}</td>`;
+  const y0=curYM.slice(0,4), ytdK=Array.from({length:+curYM.slice(5)},(_,k)=>`${y0}-${pad(k+1)}`), cats={};
+  B.forEach((b,i)=>b.ks.forEach(k=>inc(k).forEach(t=>{ const c=t.cat||"미분류"; (cats[c]=cats[c]||{g:incGroup(c),v:B.map(()=>0)}).v[i]+=+t.amt||0; })));
+  const ytdOf=f=>ytdK.reduce((a,k)=>a+inc(k).filter(f).reduce((x,t)=>x+(+t.amt||0),0),0);
+  const n=Math.max(1,B.filter((b,i)=>G.some(g=>M[i][g])).length), num=v=>v?Math.round(v).toLocaleString("ko-KR"):"—";
+  const cell=(v,spec,cur)=>`<td class="r num${cur?" cur":""}"${v&&spec?dtAttr(spec):""}>${num(v)}</td>`;
   const sp=(v,ks,lbl,k)=>({k,v,t:"in",ym:ks,ent:"all",lbl});
-  let h=`<thead><tr><th>묶음 · 계정</th>${keys.map(k=>`<th class="r">${k.slice(2,4)}.${k.slice(5)}</th>`).join("")}<th class="r">12개월</th><th class="r">월평균</th><th class="r">${y0}년 누계</th></tr></thead><tbody>`;
-  INC_GROUPS.forEach(([g,l,c])=>{ const row=M.map(o=>o[g]), tot=row.reduce((a,b)=>a+b,0); if(!tot) return; const ytd=keys.reduce((a,k,i)=>a+(k.slice(0,4)===y0?row[i]:0),0);
-    h+=`<tr class="igg"><td><span class="dot" style="background:${c}"></span> <b>${l}</b></td>${row.map((v,i)=>cell(v,sp(g,[keys[i]],`${l} · ${+keys[i].slice(5)}월`,"ig"))).join("")}${cell(tot,sp(g,keys,`${l} · 최근 12개월`,"ig"))}<td class="r num">${won(Math.round(tot/n))}</td>${cell(ytd,sp(g,ytdK,`${l} · ${y0}년`,"ig"))}</tr>`;
-    Object.entries(cats).filter(([cn,o])=>o.g===g).sort((a,b)=>b[1].v.reduce((x,y)=>x+y,0)-a[1].v.reduce((x,y)=>x+y,0)).forEach(([cn,o])=>{ const t2=o.v.reduce((a,b)=>a+b,0); if(!t2) return; const yt=keys.reduce((a,k,i)=>a+(k.slice(0,4)===y0?o.v[i]:0),0);
-      h+=`<tr class="igc"><td>${esc(cn)}</td>${o.v.map((v,i)=>cell(v,sp(cn,[keys[i]],`${cn} · ${+keys[i].slice(5)}월`,"cat"))).join("")}${cell(t2,sp(cn,keys,`${cn} · 최근 12개월`,"cat"))}<td class="r num">${won(Math.round(t2/n))}</td>${cell(yt,sp(cn,ytdK,`${cn} · ${y0}년`,"cat"))}</tr>`; }); });
-  const all=keys.map((k,i)=>G.reduce((a,g)=>a+M[i][g],0)), at=all.reduce((a,b)=>a+b,0);
-  h+=`</tbody><tfoot><tr><td><b>합계</b></td>${all.map(v=>`<td class="r num"><b>${v?won(v):"—"}</b></td>`).join("")}<td class="r num"><b>${won(at)}</b></td><td class="r num">${won(Math.round(at/n))}</td><td class="r num"><b>${won(keys.reduce((a,k,i)=>a+(k.slice(0,4)===y0?all[i]:0),0))}</b></td></tr></tfoot>`;
+  let h=`<thead><tr><th>묶음 · 계정</th>${B.map(b=>`<th class="r${b.cur?" cur":""}">${b.short}</th>`).join("")}<th class="r">합계</th><th class="r">${unitTxt} 평균</th><th class="r">${y0}년 누계</th></tr></thead><tbody>`;
+  INC_GROUPS.forEach(([g,l,c])=>{ const row=M.map(o=>o[g]), tot=row.reduce((a,b)=>a+b,0); if(!tot) return;
+    h+=`<tr class="igg"><td><span class="dot" style="background:${c}"></span> <b>${l}</b></td>${row.map((v,i)=>cell(v,sp(g,B[i].ks,`${l} · ${B[i].lbl}`,"ig"),B[i].cur)).join("")}${cell(tot,sp(g,keys,`${l} · 표 기간 전체`,"ig"))}<td class="r num">${num(tot/n)}</td>${cell(ytdOf(t=>incGroup(t.cat)===g),sp(g,ytdK,`${l} · ${y0}년`,"ig"))}</tr>`;
+    Object.entries(cats).filter(([cn,o])=>o.g===g).sort((a,b)=>b[1].v.reduce((x,y)=>x+y,0)-a[1].v.reduce((x,y)=>x+y,0)).forEach(([cn,o])=>{ const t2=o.v.reduce((a,b)=>a+b,0); if(!t2) return;
+      h+=`<tr class="igc"><td>${esc(cn)}</td>${o.v.map((v,i)=>cell(v,sp(cn,B[i].ks,`${cn} · ${B[i].lbl}`,"cat"),B[i].cur)).join("")}${cell(t2,sp(cn,keys,`${cn} · 표 기간 전체`,"cat"))}<td class="r num">${num(t2/n)}</td>${cell(ytdOf(t=>(t.cat||"미분류")===cn),sp(cn,ytdK,`${cn} · ${y0}년`,"cat"))}</tr>`; }); });
+  const all=B.map((b,i)=>G.reduce((a,g)=>a+M[i][g],0)), at=all.reduce((a,b)=>a+b,0);
+  h+=`</tbody><tfoot><tr><td><b>합계</b></td>${all.map((v,i)=>`<td class="r num${B[i].cur?" cur":""}"><b>${num(v)}</b></td>`).join("")}<td class="r num"><b>${num(at)}</b></td><td class="r num">${num(at/n)}</td><td class="r num"><b>${num(ytdOf(()=>true))}</b></td></tr></tfoot>`;
   $("igTbl").innerHTML=h; }
+segBind("igSeg", v=>{ igMode=v; try{ localStorage.setItem("igMode",v); }catch(_){} renderIncGroups(); });
 function renderDash(){
   renderWs(); renderAvg(); renderIncGroups();
   const keys=periodKeys(perMode,curYM), have=dataMonths(keys), nMon=Math.max(1,have.length);
@@ -2182,7 +2195,7 @@ function renderAvg(){
 }
 function route(){
   const h=location.hash, v = h==="#dashboard" ? "dash" : h==="#accounts" ? "acc" : h==="#budget" ? "bud" : h==="#settings" ? "set" : (h==="#tx"||h==="#ledger") ? "tx" : "home";
-  const lv=v==="home"||v==="tx"; $("ledgerView").hidden=!lv; $("dashView").hidden=v!=="dash"; $("accView").hidden=v!=="acc"; $("budView").hidden=v!=="bud"; $("setView").hidden=v!=="set";
+  const lv=v==="home"||v==="tx"; $("ledgerView").hidden=!lv; $("dashView").hidden=v!=="dash"; document.body.classList.toggle("wideview", v==="dash"); $("accView").hidden=v!=="acc"; $("budView").hidden=v!=="bud"; $("setView").hidden=v!=="set";
   if(lv){ const cols=$("ledgerView").querySelectorAll(":scope > .col"); cols[0].hidden=v!=="home"; cols[1].hidden=v!=="tx"; $("ledgerView").classList.add("solo"); }
   [["vHome","home"],["vLedger","tx"],["vDash","dash"],["vBud","bud"],["vAcc","acc"],["vSet","set"]].forEach(([id,k])=>$(id).setAttribute("aria-current",v===k?"page":"false"));
   $("fab").hidden = v==="set"; /* 거래 입력은 설정을 뺀 모든 탭 */
