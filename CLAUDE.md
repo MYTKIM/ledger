@@ -34,6 +34,7 @@
 - 수입 묶음(2026-12-11): INC_GROUPS sales/pay/fin/mh/etc, incGroup(cat) = config.inGroup[cat] 또는 이름 규칙(명화|MH|아내→mh 먼저). 계정과목 수입 줄의 select로 변경. 분석 #igPanel(월12·분기8·반기6·연5 igSeg, 쌓은 막대 + 묶음·계정 표, 분석 탭은 body.wideview로 전체 폭), dtKey 'ig'. 홈 추이 수입 막대는 법인/개인 쌓음(asStat, 환불 제외).
 - 지출 묶음(2026-12-11): 분석 #ogPanel — ogScope 전체(법인/개인 쌓기, 표 법인·개인→묶음)·법인·개인(ogKey: 법인 계정은 catSegs[1], 개인은 [0]; 표 묶음→계정), ogSeg 월·분기·반기·연(igBuckets 공유), asStat(환불 차감), dtKey "og"=ent|묶음.
 - 십일조·십2조(2026-12-11): netSales(ym)=sales 묶음 수입 공급가. config.dream.start(기본 2026-12)부터: 십일조 = 그 달 순매출 10%, 낼 금액 = 누적(10% − 계정 /십일조/ 지출), '할 일'+'헌금 기록하기'(titheRecord). 십2조 목표 = 같은 10%, 쓴 금액 = t2 지출, 남은 금액은 누적 이월(이번 달·분기·반기·올해 표). 홈 #t2Sec.
+- 하이라이트(2026-12-13): 분석 #callouts·자산 #fNotes는 bindCallouts({h,go}) — 누르면 openCmp(비교 창 #cmpOv: 달·계정별 기준/비교/차이 + 큰 거래 목록, 줄 누르면 openDetail). 예산 표 '나갈 예정 n건'은 openPendOcc. 되돌리기 안내줄은 7초. 홈 추이는 달마다 [수입(법인/개인) | 지출(법인/개인)].
 - 팝업: 모든 팝업에 오른쪽 위 ×와 아래 단추줄(.actions). 바깥 누르기는 누르기 시작·끝이 모두 바깥일 때만 닫힘. 고치는 창(GUARD_OV)은 저장 안 한 변경이 있으면 닫기 전에 '저장하고 닫기/저장 안 하고 닫기/계속 고치기'를 묻는다. Esc는 맨 위 창만.
 - 설정 화면 단추는 `data-go`로 숨은 원래 단추(#legacyTriggers 등)를 누른다. header.top .tools는 ui.js의 동기화 표시 자리라 지우면 안 됨.
 
