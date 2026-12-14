@@ -20,7 +20,7 @@ body{margin:0;font-size:14px;-webkit-text-size-adjust:100%}
 img{max-width:100%} [hidden]{display:none!important}
 [data-pwa] #driveList{display:none}
 html[data-locked] .wrap, html[data-locked] .fab{visibility:hidden}
-header .btn.sync-pill{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;border-width:1.5px;border-style:solid;white-space:nowrap;padding:6px 12px}
+header .btn.sync-pill{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;border-width:1.5px;border-style:solid;white-space:nowrap;padding:6px 12px;width:15.5em;justify-content:flex-start} .sync-pill .tx{overflow:hidden;text-overflow:ellipsis;min-width:0} /* 고정 폭: 상태 글자가 바뀌어도 옆 날짜·시각이 안 움직임. 넘치는 글자는 … (전체는 title) */
 .sync-pill .ic{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:5px;font-size:12px;font-weight:700;color:var(--surface);flex:none}
 header .btn.sync-pill.st-ok{background:var(--in-soft);border-color:var(--in);color:var(--in)} .sync-pill.st-ok .ic{background:var(--in)}
 header .btn.sync-pill.st-warn{background:var(--warn-soft);border-color:var(--warn);color:var(--warn)} .sync-pill.st-warn .ic{background:var(--warn)}
@@ -69,18 +69,20 @@ button{cursor:pointer}
 .wrap{max-width:1240px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 110px}
 
 header.top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:52px;align-items:center;gap:8px 16px;padding-bottom:12px;border-bottom:2px solid var(--ink);max-width:1208px;margin-inline:auto}
-/* 머리(2026-12-15): 왼쪽 동기화 · 가운데(연·달, 지금 날짜·시각을 남는 폭에 등간격) · 오른쪽 탭.
-   줄 높이 px 고정 + 줄 수(1·2·3줄)는 폭으로만 정함(fitHeader, 연·달이 숨는 탭도 연·달 자리를 셈) → 어느 탭에서도 탭 줄 자리·구분선 높이가 같음.
+/* 머리(2026-12-15): 왼쪽 묶음 .hleft(동기화 상자 고정 폭 + 지금 날짜·시각) · 가운데 연·달(남는 폭 가운데) · 오른쪽 탭.
+   동기화·날짜·시각은 왼쪽 끝에 고정 폭이라 어느 탭·상태에서도 자리가 안 바뀜. 탭 줄은 오른쪽 끝 고정.
+   줄 높이 px 고정 + 줄 수(1·2·3줄)는 fitHeader가 실제 너비로 정함(연·달이 숨는 자산·설정도 연·달 너비를 셈) → 탭마다 같은 모양.
    분석 탭(wideview)에서도 머리는 다른 탭과 같은 폭(max-width) */
 header.top .brand{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap} /* 앱 이름은 창 제목에 있으므로 화면에선 숨김(화면 낭독기용 제목으로만 남김) */
-header.top .tools{grid-column:1;grid-row:1;justify-self:start;align-items:center;white-space:nowrap} header.top .hmid{grid-column:2;grid-row:1;justify-self:stretch;min-width:0;display:flex;align-items:center;justify-content:space-evenly;gap:12px} header.top .views{grid-column:3;grid-row:1;justify-self:end}
+header.top .hleft{grid-column:1;grid-row:1;justify-self:start;display:flex;align-items:center;gap:14px;white-space:nowrap} header.top .tools{align-items:center;flex-wrap:nowrap}
+header.top .hmid{grid-column:2;grid-row:1;justify-self:center;min-width:0;display:flex;align-items:center} header.top .views{grid-column:3;grid-row:1;justify-self:end}
 header.top .views a{white-space:nowrap}
-.clock{display:grid;line-height:1.15;text-align:center;white-space:nowrap} .clock small{font-size:12px;font-weight:500;color:var(--muted)} .clock b{font-size:17px;font-weight:700;font-family:var(--f-num)}
+.clock{display:grid;line-height:1.15;text-align:center;white-space:nowrap;min-width:66px;padding-left:14px;border-left:1px solid var(--line)} .clock small{font-size:12px;font-weight:500;color:var(--muted)} .clock b{font-size:17px;font-weight:700;font-family:var(--f-num)}
 header.top.hdr-2{grid-template-rows:52px 40px} header.top.hdr-2 .views{grid-column:1/-1;grid-row:2;justify-self:stretch;display:flex} header.top.hdr-2 .views a{flex:1;text-align:center;padding:7px 4px}
-header.top.hdr-3{grid-template-columns:minmax(0,1fr);grid-template-rows:52px 40px 40px} header.top.hdr-3 .hmid{grid-column:1;grid-row:1} header.top.hdr-3 .views{grid-column:1;grid-row:2;justify-self:stretch;display:flex} header.top.hdr-3 .views a{flex:1;text-align:center;padding:7px 2px} header.top.hdr-3 .tools{grid-column:1;grid-row:3;justify-self:end}
+header.top.hdr-3{grid-template-columns:minmax(0,1fr);grid-template-rows:52px 40px 52px} header.top.hdr-3 .hleft{grid-column:1;grid-row:1;justify-self:center} header.top.hdr-3 .views{grid-column:1;grid-row:2;justify-self:stretch;display:flex} header.top.hdr-3 .views a{flex:1;text-align:center;padding:7px 2px} header.top.hdr-3 .hmid{grid-column:1;grid-row:3}
 /* 스크립트가 줄 수를 정하기 전(첫 순간)만 쓰는 대비책 */
 @media (max-width:980px){ header.top:not(.hfit){grid-template-rows:52px 40px} header.top:not(.hfit) .views{grid-column:1/-1;grid-row:2;justify-self:stretch;display:flex} header.top:not(.hfit) .views a{flex:1;text-align:center;padding:7px 4px} }
-@media (max-width:640px){ header.top:not(.hfit){grid-template-columns:minmax(0,1fr);grid-template-rows:52px 40px 40px} header.top:not(.hfit) .hmid{grid-column:1;grid-row:1} header.top:not(.hfit) .views{grid-column:1;grid-row:2} header.top:not(.hfit) .tools{grid-column:1;grid-row:3;justify-self:end} }
+@media (max-width:640px){ header.top:not(.hfit){grid-template-columns:minmax(0,1fr);grid-template-rows:52px 40px 52px} header.top:not(.hfit) .hleft{grid-column:1;grid-row:1;justify-self:center} header.top:not(.hfit) .views{grid-column:1;grid-row:2} header.top:not(.hfit) .hmid{grid-column:1;grid-row:3} }
 .brand h1{margin:0;font-size:20px;font-weight:700;letter-spacing:-.02em}
 .brand p{margin:2px 0 0;color:var(--muted);font-size:13px}
 .month{display:flex;align-items:center;gap:6px}
@@ -484,15 +486,17 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:13px;paddi
     <div class="brand">
       <h1>우진 통합 장부</h1>
     </div>
+    <div class="hleft">
+      <div class="tools" aria-label="동기화 상태"></div>
+      <div class="clock" id="nowClock" aria-label="지금 날짜와 시각"><small id="nowDate"></small><b id="nowTime"></b></div>
+    </div>
     <div class="hmid">
       <div class="month" aria-label="월 선택">
         <button id="prevM" aria-label="이전 달"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <button class="label" id="mPick" type="button" aria-label="연도와 달 고르기"><small id="mYear">2026</small><span id="mLabel">10월</span></button>
         <button id="nextM" aria-label="다음 달"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
-      <div class="clock" id="nowClock" aria-label="지금 날짜와 시각"><small id="nowDate"></small><b id="nowTime"></b></div>
     </div>
-    <div class="tools" aria-label="동기화 상태"></div>
     <nav class="views" aria-label="화면 선택"><a href="#home" id="vHome" aria-current="page">홈<span class="badge" id="todoBadge" hidden></span></a><a href="#tx" id="vLedger">거래</a><a href="#dashboard" id="vDash">분석</a><a href="#budget" id="vBud">예산</a><a href="#accounts" id="vAcc">자산</a><a href="#settings" id="vSet">⚙ 설정</a></nav>
   </header>
   <!-- 설정 화면 버튼이 누르는 숨은 단추 (화면에는 안 보임) -->
@@ -1166,21 +1170,20 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:13px;paddi
 <script src="store.js"></script>
 <script>
 (function(){
-/* 머리 줄 수 정하기(fitHeader): 1줄에 다 들어가면 1줄, 아니면 탭을 둘째 줄로(hdr-2), 그래도 첫 줄이 모자라면 3줄(hdr-3).
-   글자 크기(zoom)·기기 폭과 상관없이 실제 너비를 재서 정함. 연·달이 숨은 탭(자산·설정)에서도 연·달 너비를 셈 → 탭마다 줄 수가 바뀌지 않음.
-   동기화 상자는 지금까지 가장 넓었던 너비를 셈(상태 글자가 바뀌어도 줄 수가 오락가락하지 않게) */
-(function(){ const H=document.querySelector("header.top"); if(!H) return; const T=H.querySelector(".tools"), M=H.querySelector(".month"), C=H.querySelector(".clock"), V=H.querySelector(".views"), G=16, g=12;
-  let monthW=0, toolsW=0, busy=false;
+/* 머리 줄 수 정하기(fitHeader): 1줄에 다 들어가면 1줄, 아니면 탭을 둘째 줄로(hdr-2), 그래도 첫 줄이 모자라면 3줄(hdr-3: 동기화·시각 / 탭 / 연·달).
+   글자 크기(zoom)·기기 폭과 상관없이 실제 너비를 재서 정함. 연·달이 숨은 탭(자산·설정)에서도 연·달을 잠깐 보이게 해 너비를 잼(그리기 전이라 안 보임) → 탭마다 줄 수가 같음 */
+(function(){ const H=document.querySelector("header.top"); if(!H) return; const Lg=H.querySelector(".hleft"), M=H.querySelector(".month"), V=H.querySelector(".views"), G=16;
+  let monthW=0, busy=false;
   const fit=()=>{ if(busy) return; busy=true; try{
       H.classList.remove("hdr-2","hdr-3"); H.classList.add("hfit");
       const w=H.clientWidth; if(!w) return;
-      if(M){ const hid=M.style.display==="none"; if(hid) M.style.display=""; if(M.offsetWidth) monthW=M.offsetWidth; if(hid) M.style.display="none"; } toolsW=Math.max(toolsW, T.offsetWidth);
-      const mid=(monthW||230)+g+C.offsetWidth+2*g, vw=V.offsetWidth;
-      const mode = toolsW+mid+vw+2*G<=w ? "" : toolsW+mid+G<=w ? "hdr-2" : "hdr-3";
+      if(M){ const hid=M.style.display==="none"; if(hid) M.style.display=""; if(M.offsetWidth) monthW=M.offsetWidth; if(hid) M.style.display="none"; }
+      const lw=Lg.offsetWidth, mw=(monthW||230)+2*G, vw=V.offsetWidth;
+      const mode = lw+mw+vw+2*G<=w ? "" : lw+mw+G<=w ? "hdr-2" : "hdr-3";
       if(mode) H.classList.add(mode);
     } finally{ busy=false; } };
-  window.fitHeader=()=>{ toolsW=0; fit(); };
-  if(window.ResizeObserver){ const ro=new ResizeObserver(()=>requestAnimationFrame(fit)); ro.observe(H); ro.observe(T); } else window.addEventListener("resize",fit);
+  window.fitHeader=fit;
+  if(window.ResizeObserver){ const ro=new ResizeObserver(()=>requestAnimationFrame(fit)); ro.observe(H); ro.observe(Lg); } else window.addEventListener("resize",fit);
   fit(); window.addEventListener("load",fit); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(fit); })();
 /* 머리 가운데 지금 날짜·시각(이 기기 시각, 15초마다 확인해 분이 바뀌면 고침) */
 (function(){ const D=document.getElementById("nowDate"), T=document.getElementById("nowTime"); if(!D||!T) return; const W="일월화수목금토"; let last="";

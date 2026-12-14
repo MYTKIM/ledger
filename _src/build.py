@@ -52,7 +52,7 @@ body{{margin:0;font-size:14px;-webkit-text-size-adjust:100%}}
 img{{max-width:100%}} [hidden]{{display:none!important}}
 [data-pwa] #driveList{{display:none}}
 html[data-locked] .wrap, html[data-locked] .fab{{visibility:hidden}}
-header .btn.sync-pill{{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;border-width:1.5px;border-style:solid;white-space:nowrap;padding:6px 12px}}
+header .btn.sync-pill{{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;border-width:1.5px;border-style:solid;white-space:nowrap;padding:6px 12px;width:15.5em;justify-content:flex-start}} .sync-pill .tx{{overflow:hidden;text-overflow:ellipsis;min-width:0}} /* 고정 폭: 상태 글자가 바뀌어도 옆 날짜·시각이 안 움직임. 넘치는 글자는 … (전체는 title) */
 .sync-pill .ic{{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:5px;font-size:12px;font-weight:700;color:var(--surface);flex:none}}
 header .btn.sync-pill.st-ok{{background:var(--in-soft);border-color:var(--in);color:var(--in)}} .sync-pill.st-ok .ic{{background:var(--in)}}
 header .btn.sync-pill.st-warn{{background:var(--warn-soft);border-color:var(--warn);color:var(--warn)}} .sync-pill.st-warn .ic{{background:var(--warn)}}

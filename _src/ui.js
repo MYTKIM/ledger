@@ -68,8 +68,8 @@
     const [cls, txt] = map[s.state] || map.local;
     const icon = { ok: "✓", warn: "!", busy: "↻", plain: "○" }[cls];
     pill.className = "btn sync-pill st-" + cls;
-    pill.innerHTML = `<span class="ic" aria-hidden="true">${icon}</span>${esc(txt)}`;
-    pill.title = s.state === "error" ? "다시 시도: " + s.error : "";
+    pill.innerHTML = `<span class="ic" aria-hidden="true">${icon}</span><span class="tx">${esc(txt)}</span>`;
+    pill.title = s.state === "error" ? txt + " · 다시 시도: " + s.error : txt; /* 상자는 고정 폭이라 긴 글자는 … → 전체는 title */
     const ds = $("devSync");
     if (ds) {
       ds.innerHTML = !window.LedgerSync.hasConfig()
