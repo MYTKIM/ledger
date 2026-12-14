@@ -1,6 +1,12 @@
 # 우진 통합 장부 (오프라인 웹 앱)
 
-김우진 님의 법인·개인 수입/지출 장부. GitHub Pages(https://mytkim.github.io/ledger/)로 게시되는 PWA.
+김우진 님의 법인·개인 수입/지출 장부. https://ledger.jisokri.com 으로 게시되는 PWA.
+
+## 게시 (2026-12-14~)
+- Cloudflare Pages 프로젝트 `ujin-ledger`가 GitHub `main`을 자동 배포(빌드 없음, 출력 폴더 = 저장소 맨 위). 주소 ledger.jisokri.com(법인 도메인 jisokri.com, Cloudflare DNS) + ujin-ledger.pages.dev.
+- 두 주소 모두 Cloudflare Zero Trust Access 앱 'ledger'(정책 'UJ만', 이메일 일회용 코드)로 보호. 구글 크롬 세이프 브라우징 오판 때문에 옮김 — GitHub Pages(mytkim.github.io/ledger)는 꺼 둠, CNAME 파일 만들지 말 것.
+- 구글 OAuth 클라이언트(프로젝트 ujin-ledger)의 승인된 원본 https://ledger.jisokri.com, 리디렉션 https://ledger.jisokri.com/ . 주소를 바꾸면 여기도 바꿔야 로그인됨.
+- `_headers`: 검색엔진 색인 금지(X-Robots-Tag).
 
 ## 구조
 - `_src/` 원본. 고칠 때는 여기만 고친다.
@@ -44,7 +50,7 @@
 ## 고치고 게시하는 법
 1. `_src/` 파일 수정
 2. `python3 _src/build.py`
-3. 커밋 후 `main`에 push → 1~2분 뒤 반영. 열려 있는 앱은 "새 버전" 알림 후 다시 열기.
+3. 커밋 후 `main`에 push → Cloudflare Pages가 1~2분 뒤 반영. 열려 있는 앱은 "새 버전" 알림 후 다시 열기.
 
 ## 데이터 원칙
 - 장부 데이터는 절대 저장소에 넣지 않는다 (기기 IndexedDB와 사용자 구글 드라이브 앱 전용 폴더에만 있음).
