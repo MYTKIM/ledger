@@ -54,18 +54,21 @@
   const fmtT = (t) => { if (!t) return "아직 없음"; const d = new Date(t); const p = (n) => String(n).padStart(2, "0"); const today = new Date().toDateString() === d.toDateString(); return (today ? "" : `${d.getMonth() + 1}/${d.getDate()} `) + `${p(d.getHours())}:${p(d.getMinutes())}`; };
   function paint(s) {
     const pend = s.pending ? ` · 올릴 기록 ${s.pending}` : "";
+    /* 상태 색은 상자 전체(st-ok 초록·st-warn 주황·st-busy 파랑·st-plain 회색), 앞의 기호는 색을 못 가리는 경우용 */
     const map = {
-      local: ["dot-plain", "이 기기에 저장"],
-      noconfig: ["dot-plain", "이 기기에만 저장"],
-      signedout: ["dot-plain", "구글 로그인하면 동기화"], /* 로그인 전은 고장이 아니므로 회색 */
-      expired: ["dot-warn", "다시 로그인 필요" + pend],
-      offline: ["dot-plain", "오프라인" + pend],
-      syncing: ["dot-busy", "동기화 중…"],
-      synced: ["dot-ok", "동기화됨 " + fmtT(s.last) + pend],
-      error: ["dot-warn", "동기화 실패" + pend],
+      local: ["plain", "이 기기에 저장"],
+      noconfig: ["plain", "이 기기에만 저장"],
+      signedout: ["plain", "구글 로그인하면 동기화"], /* 로그인 전은 고장이 아니므로 회색 */
+      expired: ["warn", "다시 로그인 필요" + pend],
+      offline: ["plain", "오프라인" + pend],
+      syncing: ["busy", "동기화 중…"],
+      synced: ["ok", "동기화됨 " + fmtT(s.last) + pend],
+      error: ["warn", "동기화 실패" + pend],
     };
     const [cls, txt] = map[s.state] || map.local;
-    pill.innerHTML = `<span class="dot ${cls}"></span>${esc(txt)}`;
+    const icon = { ok: "✓", warn: "!", busy: "↻", plain: "○" }[cls];
+    pill.className = "btn sync-pill st-" + cls;
+    pill.innerHTML = `<span class="ic" aria-hidden="true">${icon}</span>${esc(txt)}`;
     pill.title = s.state === "error" ? "다시 시도: " + s.error : "";
     const ds = $("devSync");
     if (ds) {

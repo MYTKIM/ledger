@@ -52,10 +52,13 @@ body{{margin:0;font-size:14px;-webkit-text-size-adjust:100%}}
 img{{max-width:100%}} [hidden]{{display:none!important}}
 [data-pwa] #driveList{{display:none}}
 html[data-locked] .wrap, html[data-locked] .fab{{visibility:hidden}}
-.sync-pill{{display:inline-flex;align-items:center;gap:7px;font-size:12.5px}}
-.sync-pill .dot{{width:8px;height:8px;border-radius:50%;flex:none}}
-.dot-ok{{background:var(--in)}} .dot-warn{{background:var(--warn)}} .dot-plain{{background:var(--muted)}} .dot-busy{{background:var(--corp)}}
-@media (prefers-reduced-motion:no-preference){{.dot-busy{{animation:ldgpulse 1s ease-in-out infinite}}}}
+header .btn.sync-pill{{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;border-width:1.5px;border-style:solid;white-space:nowrap;padding:6px 12px}}
+.sync-pill .ic{{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:5px;font-size:12px;font-weight:700;color:var(--surface);flex:none}}
+header .btn.sync-pill.st-ok{{background:var(--in-soft);border-color:var(--in);color:var(--in)}} .sync-pill.st-ok .ic{{background:var(--in)}}
+header .btn.sync-pill.st-warn{{background:var(--warn-soft);border-color:var(--warn);color:var(--warn)}} .sync-pill.st-warn .ic{{background:var(--warn)}}
+header .btn.sync-pill.st-busy{{background:var(--corp-soft);border-color:var(--corp);color:var(--corp)}} .sync-pill.st-busy .ic{{background:var(--corp)}}
+header .btn.sync-pill.st-plain{{background:var(--sunk);border-color:var(--muted);color:var(--ink)}} .sync-pill.st-plain .ic{{background:var(--muted)}}
+@media (prefers-reduced-motion:no-preference){{.sync-pill.st-busy .ic{{animation:ldgpulse 1s ease-in-out infinite}}}}
 @keyframes ldgpulse{{50%{{opacity:.3}}}}
 #lockScreen{{position:fixed;inset:0;z-index:100;background:var(--paper);display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px))}}
 #lockForm{{display:grid;gap:12px;width:min(320px,100%);text-align:center}}
