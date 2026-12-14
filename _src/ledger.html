@@ -942,7 +942,7 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:12.5px;pad
       <div class="brow" style="align-items:center"><input id="bFind" type="search" placeholder="항목 찾기" aria-label="항목 찾기" style="flex:1 1 180px"><label class="check" style="font-size:13px"><input type="checkbox" id="bOnly" style="width:auto"> 예산 있는 항목만</label><label class="check" id="bEndedTgl" hidden style="font-size:13px"><input type="checkbox" style="width:auto"> <span>끝난 예산도 보기</span></label></div>
       <div class="tools"><button class="btn small" id="fromPlanB">시트 계획으로 채우기</button><button class="btn small" id="suggestB">최근 6개월 평균으로 제안</button><span class="hint" style="background:none;padding:0;font-size:12px;align-self:center">계정 추가·이름 바꾸기는 <b>계정 관리</b>에서 합니다.</span></div>
       <div class="cat-tree" id="bList"></div>
-      <div class="actions"><span id="bGuard" class="hint warn" hidden style="flex:1 1 100%;margin:0"></span><span></span><div class="r"><button class="btn" data-close>취소</button><button class="btn primary" id="saveBud">저장</button></div></div>
+      <div class="actions"><span id="bGuard" class="hint warn" hidden style="flex:1 1 100%;margin:0"></span><span></span><div class="r"><button class="btn" data-close>닫기</button><button class="btn" id="saveBudStay" title="저장하고 이 창에서 계속 고칩니다">저장</button><button class="btn primary" id="saveBud">저장하고 닫기</button></div></div>
     </div>
   </div>
 </div>
@@ -2950,12 +2950,16 @@ $("suggestB").onclick=()=>{
   Object.entries(tot).map(([c,v])=>[c,v/full.length]).filter(([c,v])=>v>=50000&&!has.has(bKey(bT,c))).sort((a,b)=>b[1]-a[1]).forEach(([c,v])=>bDraft.items.push({id:uid(),key:bKey(bT,c),period:"month",amount:r10k(v),mode:"spread",month:1,exec:"manual",acct:bT==="in"?(lastInAcct(c)||mainAcct()):mainAcct()}));
   renderBudEdit();
 };
-$("saveBud").onclick=async()=>{
+async function saveBudDo(close){
   const seen=new Set(); bDraft.items=bDraft.items.filter(b=>b.key && (b.period==="dates" ? (+b.amount||0)>0&&(b.dates||[]).length : (+b.amount||0)>0) && !seen.has(b.id||(b.id=uid())) && seen.add(b.id));
   bDraft.items.forEach(b=>{ if(!b.id) b.id=uid(); if(b.auto && !b.autoFrom) b.autoFrom=todayISO(); if(execOf(b)==="manual"){ b.auto=false; if(b.period!=="dates"){ b.day=null; b.dayRule="date"; } } });
-  budgets=bDraft; $("bGuard").hidden=true; closeOv("budOv"); render();
-  await saveBudgets(); runSchedules();
-};
+  budgets=JSON.parse(JSON.stringify(bDraft)); $("bGuard").hidden=true;
+  if(close) closeOv("budOv"); else { bBase=bNorm(bDraft.items); renderBudEdit(); }
+  render(); await saveBudgets(); runSchedules();
+  if(!close){ const b=$("saveBudStay"); b.textContent="저장했습니다 ✓"; setTimeout(()=>{ b.textContent="저장"; },1500); }
+}
+$("saveBud").onclick=()=>saveBudDo(true);
+$("saveBudStay").onclick=()=>saveBudDo(false);
 
 /* ---------- 계좌·자금 ---------- */
 function snapsOf(name){ return (accounts.snaps[name]||[]).slice().sort((a,b)=>a.d.localeCompare(b.d)||(a.ts||0)-(b.ts||0)); }
