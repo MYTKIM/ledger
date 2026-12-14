@@ -20,8 +20,9 @@
   pill.className = "btn sync-pill"; pill.id = "syncPill"; pill.type = "button";
   tools.prepend(pill);
   const devBtn = document.createElement("button");
-  devBtn.className = "btn"; devBtn.id = "openDevice"; devBtn.type = "button"; devBtn.textContent = "이 기기";
-  tools.appendChild(devBtn);
+  /* 숨은 단추: 설정 › 기기·보안의 '열기'(data-go="openDevice")가 이 단추를 눌러 '이 기기' 창을 엶. 머리에는 두지 않음 */
+  devBtn.id = "openDevice"; devBtn.type = "button"; devBtn.hidden = true; devBtn.textContent = "이 기기";
+  document.body.appendChild(devBtn);
 
   document.body.insertAdjacentHTML("beforeend", `
 <div class="overlay" id="devOv" hidden>
@@ -56,7 +57,7 @@
     const map = {
       local: ["dot-plain", "이 기기에 저장"],
       noconfig: ["dot-plain", "이 기기에만 저장"],
-      signedout: ["dot-warn", "구글 로그인하면 동기화"],
+      signedout: ["dot-plain", "구글 로그인하면 동기화"], /* 로그인 전은 고장이 아니므로 회색 */
       expired: ["dot-warn", "다시 로그인 필요" + pend],
       offline: ["dot-plain", "오프라인" + pend],
       syncing: ["dot-busy", "동기화 중…"],
