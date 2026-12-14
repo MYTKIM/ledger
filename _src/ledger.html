@@ -1061,6 +1061,7 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:12.5px;pad
       <div class="f"><label for="bkFile">백업 파일 가져오기</label><input id="bkFile" type="file" accept=".json,application/json"></div>
       <div id="bkPreview"></div>
       <label class="hint" id="bkCfgOnlyRow" hidden style="display:flex;gap:8px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="bkCfgOnly" checked style="width:auto;margin-top:3px"><span><b>설정·계좌·잔액·예산만 가져오기</b> (거래 기록은 지금 것 그대로)<br><span style="font-size:12px;color:var(--muted)">끄면 백업에 든 달의 거래도 백업 내용으로 바뀝니다. 백업 뒤에 입력한 거래는 지워집니다.</span></span></label>
+      <label class="hint" id="bkReviveRow" hidden style="display:flex;gap:8px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="bkRevive" checked style="width:auto;margin-top:3px"><span><b>빠진 거래 되살리기</b> <span id="bkReviveN"></span><br><span style="font-size:12px;color:var(--muted)">백업에는 있는데 지금 장부에 없는 거래만 다시 넣습니다. 지금 있는 거래는 그대로 둡니다. 백업 뒤에 일부러 지운 거래가 있다면 그것도 되살아나니 다시 지워 주세요.</span></span></label>
       <div class="actions"><span></span><div class="r"><button class="btn" data-close>닫기</button><button class="btn primary" id="bkImport" disabled>가져오기</button></div></div>
     </div>
   </div>
@@ -4680,8 +4681,11 @@ async function saveTextFile(name, text){
   const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([text],{type:"application/json"})); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); return "ok";
 }
 let bkStaged=null;
+/* 백업에는 있는데 지금 장부에 없는 거래(달별). 같은 id가 지금 있으면 지금 것을 둠 */
+function bkMissing(j){ const have=new Set(allTx().map(t=>t.id));
+  return Object.keys(j.docs||{}).filter(p=>p.startsWith("months/")).sort().map(p=>{ const k=p.slice(7); return {k, add:((j.docs[p]||{}).tx||[]).filter(t=>t && t.id && !have.has(t.id)).map(t=>{ const c={...t}; delete c.u; return c; })}; }); }
 $("openCheck").onclick=()=>{ ckSel=new Set(); renderCheck(); openOv("ckOv"); };
-$("openBackup").onclick=()=>{ if($("bkCfgOnlyRow")) $("bkCfgOnlyRow").hidden=true; const b=collectBackup(); const n=Object.keys(b.docs).filter(k=>k.startsWith("months/")).reduce((a,k)=>a+b.docs[k].tx.length,0); $("bkInfo").textContent=`거래 ${n.toLocaleString("ko-KR")}건 · 문서 ${Object.keys(b.docs).length}개`; bkStaged=null; $("bkPreview").innerHTML=""; $("bkImport").disabled=true; $("bkFile").value=""; openOv("bkOv"); };
+$("openBackup").onclick=()=>{ if($("bkCfgOnlyRow")) $("bkCfgOnlyRow").hidden=true; if($("bkReviveRow")) $("bkReviveRow").hidden=true; const b=collectBackup(); const n=Object.keys(b.docs).filter(k=>k.startsWith("months/")).reduce((a,k)=>a+b.docs[k].tx.length,0); $("bkInfo").textContent=`거래 ${n.toLocaleString("ko-KR")}건 · 문서 ${Object.keys(b.docs).length}개`; bkStaged=null; $("bkPreview").innerHTML=""; $("bkImport").disabled=true; $("bkFile").value=""; openOv("bkOv"); };
 $("bkExport").onclick=async()=>{ const b=collectBackup(); const r=await saveTextFile(`우진장부-백업-${todayISO()}.json`, JSON.stringify(b)); $("bkInfo").textContent = r==="ok" ? "내려받기를 시작했습니다." : r==="cancelled" ? "취소했습니다." : "내려받지 못했습니다 ("+r+")."; };
 $("bkFile").onchange=async e=>{
   const f=e.target.files[0]; bkStaged=null; $("bkImport").disabled=true; if(!f) return;
@@ -4689,6 +4693,9 @@ $("bkFile").onchange=async e=>{
     const mk=Object.keys(j.docs).filter(k=>k.startsWith("months/")); const n=mk.reduce((a,k)=>a+((j.docs[k].tx||[]).length),0);
     $("bkPreview").innerHTML=`<div class="hint">${esc(j.exported.slice(0,16).replace("T"," "))}에 만든 백업 · ${mk.length}개월 · 거래 ${n.toLocaleString("ko-KR")}건. 가져오면 <b>백업에 들어 있는 달과 설정이 백업 내용으로 바뀝니다.</b> 백업에 없는 달은 그대로 둡니다.</div>`;
     $("bkImport").disabled=false; $("bkCfgOnlyRow").hidden=false; $("bkCfgOnly").checked=true;
+    const miss=bkMissing(j), mn=miss.reduce((a,x)=>a+x.add.length,0); $("bkReviveRow").hidden=false; $("bkRevive").checked=mn>0;
+    $("bkReviveN").innerHTML = mn ? `— <b>${mn.toLocaleString("ko-KR")}건</b> (${miss.filter(x=>x.add.length).map(x=>`${+x.k.slice(5)}월 ${x.add.length}건`).join(", ")})` : "— 빠진 거래 없음";
+    $("bkCfgOnly").onchange=()=>{ $("bkReviveRow").hidden=!$("bkCfgOnly").checked; };
   }catch(_){ $("bkPreview").innerHTML=`<div class="hint warn">우진 통합 장부 백업 파일이 아닙니다.</div>`; }
 };
 $("bkImport").onclick=async()=>{
@@ -4696,9 +4703,10 @@ $("bkImport").onclick=async()=>{
   if(b.dataset.c!=="1"){ b.dataset.c="1"; b.textContent="한 번 더 누르면 가져옵니다"; setTimeout(()=>{ b.dataset.c=""; b.textContent="가져오기"; },4000); return; }
   b.dataset.c=""; b.textContent="가져오는 중…"; b.disabled=true;
   try{
-    const cfgOnly=!$("bkCfgOnlyRow").hidden && $("bkCfgOnly").checked;
+    const cfgOnly=!$("bkCfgOnlyRow").hidden && $("bkCfgOnly").checked, revive=cfgOnly && !$("bkReviveRow").hidden && $("bkRevive").checked;
     for(const [path,data] of Object.entries(bkStaged.docs)){ if(cfgOnly && path.startsWith("months/")) continue; const i=path.lastIndexOf("/"); await db.collection(path.slice(0,i)).doc(path.slice(i+1)).set(JSON.parse(JSON.stringify(data))); }
-    $("bkPreview").innerHTML=`<div class="hint">가져왔습니다.</div>`; b.textContent="가져오기";
+    let rv=0; if(revive){ const touched=new Set(), now=Date.now(); bkMissing(bkStaged).forEach(x=>{ if(!x.add.length) return; months[x.k]=monthTx(x.k).concat(x.add.map(t=>({...t, u:now}))); touched.add(x.k); rv+=x.add.length; }); if(touched.size){ render(); await saveMonths(touched); } }
+    $("bkPreview").innerHTML=`<div class="hint">가져왔습니다.${rv?` 빠진 거래 ${rv.toLocaleString("ko-KR")}건을 되살렸습니다.`:""}</div>`; b.textContent="가져오기";
   }catch(e){ $("bkPreview").innerHTML=`<div class="hint warn">가져오지 못했습니다 (${esc(e&&e.code||"오류")}).</div>`; b.textContent="가져오기"; b.disabled=false; }
 };
 
