@@ -2973,7 +2973,8 @@ function lastSnap(name, upto){ const ss=snapsOf(name).filter(s=>!upto||s.d<=upto
 /* 잔액 입력 시점 앞뒤 판단: 날짜가 같으면 기록한 시각(ts)으로 가립니다.
    잔액을 입력한 뒤에 같은 날짜로 넣은 기록은 그 잔액 이후의 입출금으로 칩니다. 잔액 맞춤 기록은 제 잔액 시점에 둡니다. */
 function txKey(t){ return isRecon(t)&&t.snapTs ? t.snapTs : (+t.ts||0); }
-function afterSnap(e, t, s){ return e.d>s.d || (e.d===s.d && txKey(t)>(+s.ts||0)); }
+/* s.cardLater: 결제일에 잔액을 넣을 때 그날 카드대금이 아직 안 빠졌음 → 그날 카드 출금은 이 잔액 뒤로 계산 */
+function afterSnap(e, t, s){ return e.d>s.d || (e.d===s.d && (txKey(t)>(+s.ts||0) || (!!e.card && !!s.cardLater))); }
 function flowSplit(name, s, upto){ let inn=0,out=0,card=0; allTx().forEach(t=>effects(t).forEach(e=>{ if(e.acct!==name||!afterSnap(e,t,s)||e.d>upto) return; if(e.v>0) inn+=e.v; else { out-=e.v; if(e.card) card-=e.v; } })); return {inn,out,card,net:inn-out}; }
 /* 상품권·포인트 주머니는 잔액을 입력하지 않아도 0원에서 시작해 적립·사용을 더해 나감(가상의 처음 잔액) */
 const vSnap = name => ({acct:name, d:"2000-01-01", bal:0, ts:0, virt:true});
@@ -3190,7 +3191,7 @@ function renderAcc(){
 /* 잔액 입력과 차액 처리 */
 function openBal(name){
   const sel=$("bAcct"); sel.innerHTML=accounts.list.map(a=>`<option value="${esc(a.name)}">${esc(a.name)}</option>`).join("");
-  if(name) sel.value=name; $("bDate").value=todayISO(); $("bAmt").value=""; balReplace=true; calcBal(); openOv("balOv"); setTimeout(()=>$("bAmt").focus(),30);
+  if(name) sel.value=name; $("bDate").value=todayISO(); $("bAmt").value=""; balReplace=true; balCardLater=null; balCardAuto=true; calcBal(); openOv("balOv"); setTimeout(()=>$("bAmt").focus(),30);
 }
 /* 잔액 맞춤 기록(src:"recon")은 잔액 입력(스냅샷)마다 하나이며, 금액은 고정값이 아니라
    "입력한 잔액 − (직전 입력 잔액 + 그 사이 다른 기록들)"로 늘 다시 계산됩니다.
@@ -3238,7 +3239,7 @@ function isCorpAcctName(n){ return accounts.list.some(a=>a.name===n && a.kind===
 /* 잔액이 늘었을 때 처음 고를 수입 항목: 법인 계좌이거나 10만 원 이상이면 '미확인 수입'(매출·입금을 나중에 찾아 기록), 아니면 이자 */
 function reconInCat(name,diff){ return isCorpAcctName(name) || Math.abs(diff||0)>=100000 ? UNK_IN : defaultInCat(name); }
 function defaultInCat(name){ if(/아내/.test(name)) return config.inCats.find(c=>/MH.*이자|명화.*이자/.test(c))||"기타"; if(/저수지/.test(name)) return "저수지 통장 이자"; return config.inCats.find(c=>/이자/.test(c))||"기타"; }
-let balReplace=true;
+let balReplace=true, balCardLater=null, balCardAuto=true;
 /* 같은 날 이미 입력한 잔액이 있으면: 잘못 본 잔액을 바로잡는 것인지(기본), 그 뒤 새로 확인한 잔액인지 고릅니다 */
 function sameDaySnap(name,d){ const s=lastSnap(name,d); return s && s.d===d ? s : null; }
 function calcBal(){
@@ -3249,23 +3250,31 @@ function calcBal(){
   const replBox = sd ? `<label class="hint" style="display:flex;gap:8px;align-items:flex-start;margin:0 0 8px;cursor:pointer"><input type="checkbox" id="bReplace" ${balReplace?"checked":""} style="width:auto;margin-top:3px"><span>이 날짜에 먼저 입력한 잔액 <b>${won(sd.bal)}</b>${sd.ts?` (${whenTxt(sd.ts)} 입력)`:""}을 <b>이 금액으로 바로잡기</b><br><span style="font-size:12px;color:var(--muted)">잘못 보고 입력한 잔액이었다면 켜 두세요. 먼저 입력한 잔액과 그 맞춤 기록은 지워집니다. 끄면 두 잔액을 모두 남깁니다.</span></span></label>` : "";
   if(!s){ box.innerHTML=replBox+`<div class="hint">이 계좌의 첫 잔액입니다. 이 금액을 출발점으로 삼고, 이후 기록을 더하고 빼서 잔액을 추적합니다.</div><div class="actions"><span></span><div class="r"><button class="btn primary" id="bSave" ${amt?"":"disabled"}>기준 잔액으로 저장</button></div></div>`; $("bSave").onclick=()=>saveBal(name,d,amt,null); return; }
   const f=flowSplit(name,s,d);
+  /* 결제일 카드대금: 기록상 오늘 빠지는 카드값. 은행이 아직 출금 전이면 이 잔액 뒤로 계산 */
+  let cardToday=0; allTx().forEach(t=>effects(t).forEach(e=>{ if(e.acct===name && e.card && e.d===d && afterSnap(e,t,s)) cardToday-=e.v; })); cardToday=Math.round(cardToday);
+  if(cardToday>0 && balCardAuto){ const dNow=amt-(s.bal+f.net); balCardLater = amt && Math.abs(dNow-cardToday)<1 ? true : null; } /* 차이가 오늘 카드대금과 똑같으면 '아직 안 빠짐'으로 */
+  const cardLater = cardToday>0 && !!balCardLater;
+  if(cardLater){ f.out-=cardToday; f.card-=cardToday; f.net+=cardToday; }
+  const cardBox = cardToday>0 ? `<label class="hint cardlater" style="display:flex;gap:8px;align-items:flex-start;margin:0 0 8px;cursor:pointer;padding:8px;border:1px solid var(--line);border-radius:8px"><input type="checkbox" id="bCardLater" ${cardLater?"checked":""} style="width:auto;margin-top:3px"><span>오늘은 카드 결제일입니다. <b>카드대금 ${won(cardToday)}이 아직 통장에서 빠지지 않았음</b><br><span style="font-size:12px;color:var(--muted)">체크하면 이 잔액은 카드대금이 나가기 전 금액으로 보고, 카드대금은 이 잔액 뒤에 빠지는 것으로 계산합니다.${cardLater&&balCardAuto?" 차이가 오늘 카드대금과 같아 자동으로 체크했습니다.":""}</span></span></label>` : "";
   if(repl){ const rr=reconOf(name,repl); if(rr){ const v=+rr.amt||0; if(rr.t==="in"){ f.inn-=v; f.net-=v; } else { f.out-=v; f.net+=v; } } } /* 지울 잔액의 맞춤 기록은 빼고 계산 */
   const exp=s.bal+f.net; const diff=amt-exp;
   let h=`<div class="diffbox"><div class="line"><span>${s.d.slice(5).replace("-","/")}에 입력한 잔액</span><span class="num">${won(s.bal)}</span></div><div class="line"><span>그 뒤 기록된 입금</span><span class="num">+${won(f.inn)}</span></div><div class="line"><span>그 뒤 기록된 출금${f.card?` (카드값 ${won(f.card)} 포함)`:""}</span><span class="num">−${won(f.out)}</span></div><div class="line total"><span>기록으로 추적한 잔액</span><span class="num">${won(exp)}</span></div>${amt?`<div class="line total"><span>입력한 잔액과의 차이</span><span class="num ${diff>=0?"good":"bad"}">${diff>0?"+":diff<0?"−":""}${won(Math.abs(diff))}</span></div>`:""}</div>`;
-  h=replBox+h;
-  if(!amt){ box.innerHTML=h; if($("bReplace")) $("bReplace").onchange=e=>{ balReplace=e.target.checked; calcBal(); }; return; }
+  h=replBox+cardBox+h;
+  const bindCL=()=>{ if($("bCardLater")) $("bCardLater").onchange=e=>{ balCardLater=e.target.checked; balCardAuto=false; calcBal(); }; };
+  if(!amt){ box.innerHTML=h; if($("bReplace")) $("bReplace").onchange=e=>{ balReplace=e.target.checked; calcBal(); }; bindCL(); return; }
   if(diff===0) h+=`<div class="hint">기록과 정확히 맞습니다.</div><div class="actions"><span></span><div class="r"><button class="btn primary" id="bRec">잔액 저장</button></div></div>`;
   else h+=`<div class="choice"><div class="opt"><span><b>맞춤 기록으로 남기기 (권장)</b><br><span style="font-size:12px;color:var(--muted)">차이 ${won(Math.abs(diff))}을 ${diff>0?"수입":"지출"}으로 기록합니다. 매출 입금처럼 원인을 아직 모르면 <b>미확인 ${diff>0?"수입":"지출"}</b>으로 두고, 나중에 맞춤 기록을 눌러 ‘원인 거래 기록하기’로 찾아 넣으세요. 빠진 거래를 넣으면 이 금액이 자동으로 줄고, 남는 차이(이자 등)만 남습니다. 차이가 늘면 수입, 줄면 지출로 저절로 바뀝니다.</span></span><span style="display:grid;gap:6px;flex:1;min-width:180px"><label style="font-size:11.5px;color:var(--muted)">늘었을 때 수입 항목<select id="bInCat">${[UNK_IN].concat(config.inCats.filter(c=>c!==UNK_IN)).map(c=>`<option${c===reconInCat(name,diff)?" selected":""}>${esc(c)}</option>`).join("")}</select></label><label style="font-size:11.5px;color:var(--muted)">줄었을 때 지출 항목<select id="bOutCat">${["미확인 지출"].concat(config.outCats.filter(c=>c!=="미확인 지출" && isCorpCat(c)===isCorpAcctName(name))).map(c=>`<option>${esc(c)}</option>`).join("")}</select></label></span><button class="btn primary small" id="bRec">저장</button></div><div class="opt"><span>잔액만 저장하고 맞춤 기록은 남기지 않기</span><button class="btn small" id="bSave">잔액만 저장</button></div></div>`;
   box.innerHTML=h;
   if($("bReplace")) $("bReplace").onchange=e=>{ balReplace=e.target.checked; calcBal(); };
-  if($("bSave")) $("bSave").onclick=()=>saveBal(name,d,amt,null);
-  if($("bRec") && !$("bInCat")) $("bRec").onclick=()=>saveBal(name,d,amt,{inCat:reconInCat(name,diff),outCat:"미확인 지출"});
-  else if($("bRec")) $("bRec").onclick=()=>saveBal(name,d,amt,{inCat:$("bInCat").value,outCat:$("bOutCat").value});
+  bindCL(); const CL=cardLater;
+  if($("bSave")) $("bSave").onclick=()=>saveBal(name,d,amt,null,CL);
+  if($("bRec") && !$("bInCat")) $("bRec").onclick=()=>saveBal(name,d,amt,{inCat:reconInCat(name,diff),outCat:"미확인 지출"},CL);
+  else if($("bRec")) $("bRec").onclick=()=>saveBal(name,d,amt,{inCat:$("bInCat").value,outCat:$("bOutCat").value},CL);
 }
-async function saveBal(name,d,amt,rec){
+async function saveBal(name,d,amt,rec,cardLater){
   const sd=sameDaySnap(name,d);
   if(sd && balReplace) await delSnap(name, sd, true);
-  const snap={d,bal:amt,ts:Date.now()};
+  const snap={d,bal:amt,ts:Date.now()}; if(cardLater) snap.cardLater=true;
   if(rec){ snap.recon="auto"; snap.inCat=rec.inCat; snap.outCat=rec.outCat; let ch=false; if(rec.outCat && !config.outCats.includes(rec.outCat)){ config.outCats.push(rec.outCat); ch=true; } if(rec.inCat && !config.inCats.includes(rec.inCat)){ config.inCats.push(rec.inCat); ch=true; } if(ch) saveConfig(); }
   else if(lastSnap(name,d)) snap.recon="none";
   (accounts.snaps[name]=accounts.snaps[name]||[]).push(snap);
@@ -4443,6 +4452,7 @@ function recordCause(t){ const ri=reconInfo(t), diff=ri?ri.diff:(t.t==="in"?+t.a
   setTimeout(()=>$("iDesc").focus(),40);
 }
 function openTx(ym, id, force){
+  hideDupWarn();
   const t = ym&&id ? monthTx(ym).find(x=>x.id===id) : null;
   /* 미확인 차액(TBU)은 카드 대금 맞추기(대사) 화면에서 다룹니다: 같은 일을 한 화면에서 */
   if(t && t.tbu && t.bill && !force){ openCB(t.m, t.bill); return; }
@@ -4482,11 +4492,27 @@ function openTx(ym, id, force){
 }
 $("fab").onclick=()=>openTx(); $("openImport").onclick=()=>openImport(); $("openSettings").onclick=()=>openSettings();
 
+function findDupFor(amt,d){ const id=editing?editing.id:null, cat=$("iCat").value, t=form.t;
+  const keyOf = x => x.t==="out" ? (x.m||"") : x.t==="in" ? (x.ac||"") : (x.from||"")+">"+(x.to||"");
+  const mine = t==="out" ? (form.m||"") : t==="in" ? (form.ac||"") : ($("iFrom").value||"")+">"+($("iTo").value||"");
+  const day = s => Date.parse(s+"T00:00:00Z")/864e5, d0=day(d);
+  return allTx().find(x=> x.id!==id && !isRecon(x) && !x.rebOf && x.t===t && (x.cat||"")===cat && keyOf(x)===mine && Math.abs(day(x.d)-d0)<=3 &&
+    ((+x.amt||0)+vatA(x)===amt || (+x.amt||0)===amt)) || null; }
+function showDupWarn(x){ let w=$("dupWarn"); if(!w){ w=document.createElement("div"); w.id="dupWarn"; w.className="formerr dupwarn"; const a=$("txForm").querySelector(".actions"); a.parentNode.insertBefore(w,a); }
+  w.hidden=false; w.innerHTML=`<b>같은 기록이 이미 있는 것 같습니다.</b> ${+x.d.slice(5,7)}/${+x.d.slice(8,10)} ‘${esc(x.desc||x.cat||"")}’ ${won(+x.amt+vatA(x))} (${esc(x.cat||"")}). 두 번 넣으면 잔액이 맞지 않게 됩니다.
+    <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button type="button" class="btn small" id="dupOpen">그 기록 보기</button><button type="button" class="btn small primary" id="dupGo">다른 거래 맞음, 그래도 저장</button></div>`;
+  $("dupGo").onclick=()=>{ form.dupOk=true; $("txForm").requestSubmit(); };
+  $("dupOpen").onclick=()=>{ hideDupWarn(); openTx(x.d.slice(0,7), x.id, true); };
+  w.scrollIntoView({block:"nearest"}); }
+function hideDupWarn(){ const w=$("dupWarn"); if(w) w.hidden=true; }
 $("txForm").onsubmit=async e=>{
   e.preventDefault();
   const amt=+($("iAmt").value.replace(/[^\d]/g,""))||0; const d=$("iDate").value;
   if(!amt){ $("iAmt").focus(); return; }
   if(!d){ $("iDate").focus(); return; }
+  /* 중복 경고: 같은 종류·계정·금액·결제수단(계좌)의 기록이 앞뒤 3일 안에 이미 있으면 저장 전에 묻기 */
+  if(!form.dupOk){ const dup=findDupFor(amt,d); if(dup){ showDupWarn(dup); return; } }
+  form.dupOk=false; hideDupWarn();
   beginUndo();
   const ym=d.slice(0,7);
   const base = editing ? monthTx(editing.ym).find(x=>x.id===editing.id) : null;
