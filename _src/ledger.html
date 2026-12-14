@@ -2733,7 +2733,7 @@ function recordOcc(b,o){
   const inc=typeOfKey(b.key)==="in";
   openTx(); setType(inc?"in":"out");
   fillCatSelect(inc?"in":"out", b.key.slice(2));
-  $("iAmt").value=(+o.amt).toLocaleString("ko-KR"); $("iDesc").value=b.desc||b.key.slice(2);
+  $("iAmt").value=(+o.amt).toLocaleString("ko-KR"); $("iDesc").value=b.desc||b.name||b.key.slice(2);
   $("iDate").value = o.d>todayISO() ? o.d : todayISO();
   if(inc){ form.ac=b.acct||mainAcct(); fillAccts(); } else if(b.toP){ setType("move"); fillCatSelect("move", b.key.slice(2)); acctOptions($("iFrom"), b.acct||mainAcct()); acctOptions($("iTo"), "@"+b.toP); $("iPk").value=""; } else if(b.m){ form.m=b.m; fillMethods(); if(isPayM(b.m)){ payViaOptions($("iPayVia"), b.m, b.via||""); updateHint(); } }
   if(isFx(b)) fxFormSet({cur:b.cur, amt:occUsd(b), rate:fxRate(b.cur), fee:+b.fee||0}, true);
@@ -2821,7 +2821,7 @@ function itemCard(b,i){
         ${typeOfKey(b.key)==="in" ? "" : `<label class="fld">결제수단 (선택)<select data-i="${i}" data-k="m" data-re="1">${mOpts(b.m||"")}</select></label>`+(b.m && isPayM(b.m) ? `<label class="fld">${esc(b.m)}로 실제 결제하는 카드·계좌<select data-i="${i}" data-k="via" data-re="1">${payViaOptsHtml(b.m,b.via||"")}</select></label>` : "")}
         <label class="fld">${typeOfKey(b.key)==="in"?"들어오는 계좌":"돈이 나가는 계좌·주머니"}<select data-i="${i}" data-k="acct" data-re="1">${aOpts(b.acct||"")}</select></label>
         ${typeOfKey(b.key)==="in"||!(accounts.people||[]).length ? "" : `<label class="fld">받는 사람 (맡은 돈·빌려 준 돈)<select data-i="${i}" data-k="toP" data-re="1"><option value="">없음 (보통 지출)</option>${(accounts.people||[]).map(P=>`<option value="${esc(P.name)}" ${b.toP===P.name?"selected":""}>${esc(P.name)}</option>`).join("")}</select></label>`}
-        ${ex==="auto"?`<label class="fld wide">원장에 적을 적요<input data-i="${i}" data-k="desc" value="${esc(b.desc||"")}" placeholder="예: 차량 할부금, 넷플릭스"></label>`:""}
+        ${ex==="auto"?`<label class="fld wide">원장에 적을 적요<input data-i="${i}" data-k="desc" value="${esc(b.desc||"")}" placeholder="비우면 ‘${esc(b.name||catSegs(b.key.slice(2)).slice(-1)[0]||"")}’(으)로 적습니다"></label>`:""}
       </div>
       <div class="bsum" id="bs${i}">${bSummary(b)}</div>
       <div class="brow" style="justify-content:flex-end">${ended?`<span class="hint" style="margin-right:auto;padding:4px 8px">${esc(b.end)}${b.end===todayISO()?"(오늘)":""}로 끝난 예산입니다 · 이후 예정·자동 기록 없음${budDirty()?" · <b>아래 저장을 눌러야 적용됩니다</b>":""}</span><button type="button" class="btn small" data-revive="${i}">다시 살리기</button>`:`<button type="button" class="btn small" data-endnow="${i}" title="오늘을 마지막 집행일로 정합니다. 내일부터는 예산·예정 집행·자동 기록에서 빠집니다">오늘로 끝내기</button>`}<button type="button" class="btn small" data-del="${i}">이 예산 지우기</button></div>
@@ -2899,7 +2899,7 @@ function renderBudEdit(){
   box.querySelectorAll("[data-endnow]").forEach(x=>x.onclick=()=>{ const b=bDraft.items[+x.dataset.endnow]; b.end=todayISO(); renderBudEdit(); });
   box.querySelectorAll("[data-revive]").forEach(x=>x.onclick=()=>{ const b=bDraft.items[+x.dataset.revive]; b.end=""; if(b.auto) b.autoFrom=todayISO(); renderBudEdit(); });
   box.querySelectorAll("[data-tog]").forEach(x=>x.onclick=()=>{ const c=x.dataset.tog; bOpen.has(c)?bOpen.delete(c):bOpen.add(c); renderBudEdit(); });
-  box.querySelectorAll("[data-new]").forEach(x=>x.onclick=()=>{ const c=x.dataset.new, more=!!x.dataset.more; const corpA=(config.methods.find(m=>m.code==="지통")||{}).acct||"법인통장"; bDraft.items.push({id:uid(),key:bKey(bT,c),period:"month",amount:0,mode:"spread",month:1,exec:more?"date":"manual",from0:todayISO(),acct: bT==="in" ? (lastInAcct(c)||(isCorpCat(c)?corpA:mainAcct())) : (isCorpCat(c)?corpA:mainAcct())}); bOpen.add(c); renderBudEdit(); });
+  box.querySelectorAll("[data-new]").forEach(x=>x.onclick=()=>{ const c=x.dataset.new, more=!!x.dataset.more; const corpA=(config.methods.find(m=>m.code==="지통")||{}).acct||"법인통장"; bDraft.items.push({id:uid(),key:bKey(bT,c),name:catSegs(c).slice(-1)[0]||c,period:"month",amount:0,mode:"spread",month:1,exec:more?"date":"manual",from0:todayISO(),acct: bT==="in" ? (lastInAcct(c)||(isCorpCat(c)?corpA:mainAcct())) : (isCorpCat(c)?corpA:mainAcct())}); bOpen.add(c); renderBudEdit(); });
   box.querySelectorAll("[data-k]").forEach(el=>{
     const k=el.dataset.k; if(k==="newdate") return;
     const h=()=>{ const b=bDraft.items[+el.dataset.i];
