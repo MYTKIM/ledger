@@ -4600,20 +4600,27 @@ function renderSettings(){
     const k=kindOf(m);
     const kindSel=`<select data-i="${i}" data-k="kind" data-re="1" aria-label="종류">${KINDS.map(([v,l])=>`<option value="${v}"${k===v?" selected":""}>${l}</option>`).join("")}</select>`;
     const linkOpts=draft.methods.filter(x=>x.code && x.code!==m.code && kindOf(x)!=="pay").map(x=>`<option value="${esc(x.code)}"${m.link===x.code?" selected":""}>${esc(x.code)} · ${esc(x.name)}</option>`).join("");
+    /* 돈이 나가는 계좌: 계좌 목록에서 고름(아이폰은 입력 칸의 추천 목록이 잘 안 보임). 목록에 없는 이름은 '직접 입력' */
+    const acctNames=[...new Set(accounts.list.map(a=>a.name).concat(draft.methods.map(x=>x.acct)).filter(a=>a && !NOT_ACCT(a)))];
+    const acctIn = (st)=> m._free
+      ? `<input data-i="${i}" data-k="acct" value="${esc(m.acct||"")}" list="acctList" placeholder="${k==="cash"?"현금":"계좌 이름"}" aria-label="계좌"${st}>`
+      : `<select data-i="${i}" data-k="acct" data-re="1" aria-label="계좌"${st}>${m.acct?"":`<option value="" selected>계좌 고르기</option>`}${acctNames.concat(m.acct&&!acctNames.includes(m.acct)?[m.acct]:[]).map(a=>`<option value="${esc(a)}"${m.acct===a?" selected":""}>${esc(a)}</option>`).join("")}<option value="__free">직접 입력…</option></select>`;
     const where = k==="pay"
-      ? `<select data-i="${i}" data-k="link" data-re="1" aria-label="연결된 카드나 계좌"><option value="">카드 없이 계좌에서 바로 (페이머니 등) →</option>${linkOpts}</select>${m.link?"":`<input data-i="${i}" data-k="acct" value="${esc(m.acct||"")}" list="acctList" placeholder="계좌 이름" aria-label="계좌" style="margin-top:4px">`}`
-      : `<input data-i="${i}" data-k="acct" value="${esc(m.acct||"")}" list="acctList" placeholder="${k==="cash"?"현금":"계좌 이름"}" aria-label="계좌">`;
+      ? `<select data-i="${i}" data-k="link" data-re="1" aria-label="연결된 카드나 계좌"><option value="">카드 없이 계좌에서 바로 (페이머니 등) →</option>${linkOpts}</select>${m.link?"":acctIn(' style="margin-top:4px"')}`
+      : acctIn("");
     const feeIn = (k==="card"||k==="pay") ? `<div style="display:flex;gap:4px;margin-top:4px;align-items:center;font-size:12px;color:var(--muted);white-space:nowrap">해외수수료<input data-i="${i}" data-k="fxFee" value="${esc(m.fxFee||"")}" inputmode="decimal" placeholder="%" aria-label="해외 결제 수수료 %" style="width:56px">%${k==="pay"?`<input data-i="${i}" data-k="fxFeeMin" value="${esc(m.fxFeeMin||"")}" inputmode="decimal" placeholder="초과 때만" aria-label="이 외화 금액 넘을 때만" style="width:72px" title="외화 금액이 이 값을 넘을 때만 수수료 (예: 알리페이 200위안)">`:""}</div>` : "";
     return `<tr data-ri="${i}" data-grp="${K}"><td>${mvCtl(i, j>0?ids[j-1]:-1, j<ids.length-1?ids[j+1]:-1)}</td><td><input data-i="${i}" data-k="code" value="${esc(m.code)}" aria-label="약어"></td><td><input data-i="${i}" data-k="name" value="${esc(m.name)}" aria-label="이름"></td><td>${kindSel}</td><td>${where}${feeIn}</td><td><select data-i="${i}" data-k="own" aria-label="소유"><option value="corp"${m.own==="corp"?" selected":""}>법인</option><option value="me"${m.own!=="corp"?" selected":""}>개인</option></select></td><td>${k==="card"?`<input data-i="${i}" data-k="pay" value="${esc(m.pay||"")}" inputmode="numeric" placeholder="예: 14" aria-label="카드 결제일">`:`<span style="color:var(--muted);font-size:12px">—</span>`}</td><td><button class="x" data-del="${i}" aria-label="삭제">×</button></td></tr>`;
   }).join(""); }).join("") + `<datalist id="acctList">${[...new Set(accounts.list.map(a=>a.name).concat(draft.methods.map(m=>m.acct)).filter(a=>!NOT_ACCT(a)))].map(a=>`<option value="${esc(a)}">`).join("")}</datalist>`;
-  tb.querySelectorAll("input,select").forEach(el=>el.oninput=el.onchange=()=>{ const m=draft.methods[+el.dataset.i], k=el.dataset.k; m[k]=el.value.trim(); if(k==="own"){ const corpA=(config.methods.find(x=>x.code==="지통")||{}).acct||"법인통장"; if(m.own==="corp"&&m.acct===mainAcct()) m.acct=corpA; else if(m.own!=="corp"&&m.acct===corpA) m.acct=mainAcct(); renderSettings(); return; } if(k==="kind"&&m.kind!=="pay") delete m.link; if(k==="kind"&&m.kind!=="card") delete m.pay; if(el.dataset.re) renderSettings(); });
+  tb.querySelectorAll("input,select").forEach(el=>el.oninput=el.onchange=()=>{ const m=draft.methods[+el.dataset.i], k=el.dataset.k;
+    if(k==="acct" && el.value==="__free"){ m._free=true; renderSettings(); setTimeout(()=>{ const x=tb.querySelector(`input[data-i="${el.dataset.i}"][data-k="acct"]`); if(x) x.focus(); },0); return; }
+    m[k]=el.value.trim(); if(k==="own"){ const corpA=(config.methods.find(x=>x.code==="지통")||{}).acct||"법인통장"; if(m.own==="corp"&&m.acct===mainAcct()) m.acct=corpA; else if(m.own!=="corp"&&m.acct===corpA) m.acct=mainAcct(); renderSettings(); return; } if(k==="kind"&&m.kind!=="pay") delete m.link; if(k==="kind"&&m.kind!=="card") delete m.pay; if(el.dataset.re) renderSettings(); });
   tb.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{ draft.methods.splice(+b.dataset.del,1); renderSettings(); });
   bindSortable(tb, "tr[data-ri]", (f,t)=>{ arrMove(draft.methods,f,t); renderSettings(); });
 }
 $("addM").onclick=()=>{ draft.methods.push({code:"",name:"",acct:mainAcct(),own:"me",kind:"card"}); renderSettings(); };
 /* 소유를 법인으로 바꾸면 돈이 나가는 곳을 법인통장으로 맞춥니다 */
 $("saveSet").onclick=async()=>{ const hol=[...new Set(($("setHol").value.match(/\d{4}-\d{2}-\d{2}/g)||[]))].sort();
-  config={...config, methods:draft.methods.filter(m=>m.code), holidays:hol}; closeOv("setOv"); render(); await saveConfig(); syncTBUSave(); };
+  config={...config, methods:draft.methods.filter(m=>m.code).map(m=>{ const {_free,...r}=m; return r; }), holidays:hol}; closeOv("setOv"); render(); await saveConfig(); syncTBUSave(); };
 
 /* ---------- 백업 ---------- */
 function collectBackup(){
