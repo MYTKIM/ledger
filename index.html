@@ -1234,7 +1234,7 @@ let accRef = null;
 let budgets = {items:[]}; let budRef = null;
 /* 프로젝트 예정비용: 별도 문서 config/pjplans (다른 설정과 서로 덮어쓰지 않게). 거래 연결은 거래의 pe(plannedExpenseId)만 원본 */
 let pjp = {items:[]}, pjRef = null, pjPending = false, pjQ = Promise.resolve();
-const loaded = {months:false, bud:false, acc:false}; let budPending = false, schedRunning = false;
+const loaded = {months:false, bud:false, acc:false, cfg:false}; let budPending = false, schedRunning = false;
 let plans = {}; let plansRef = null;   // ym -> {out:{cat:amt}, inc:{cat:amt}}
 
 const OTHER_M = {code:"기타", name:"기타 수단", kind:"other", acct:"미정", own:"me"};
@@ -1464,7 +1464,7 @@ async function boot(){
   budRef = db.doc("config/budgets");
   budRef.onSnapshot(s=>{ if(s.exists && !budPending){ const d=s.data(); budgets={items:(d.items||[]).map(x=>JSON.parse(JSON.stringify(x)))}; } loaded.bud=true; render(); maybeRunSchedules(); }, e=>showNotice("예산을 읽지 못했습니다 ("+e.code+")."));
   accRef.onSnapshot(s=>{ if(s.exists){ const d=s.data(); accounts={buffer:d.buffer==null?3:d.buffer, list:(d.list||DEFAULT_ACCOUNTS.list).map(x=>({...x})), snaps:JSON.parse(JSON.stringify(d.snaps||{})), xfers:JSON.parse(JSON.stringify(d.xfers||[])), people:JSON.parse(JSON.stringify(d.people||[])), bills:JSON.parse(JSON.stringify(d.bills||[]))}; maybeRunSchedules(); } loaded.acc=true; render(); }, e=>showNotice("계좌 정보를 읽지 못했습니다 ("+e.code+")."));
-  configRef.onSnapshot(s=>{ if(s.exists){ const d=s.data(); config={...d, methods:(d.methods||DEFAULT_CONFIG.methods).map(x=>({...x})), outCats:[...(d.outCats||DEFAULT_CONFIG.outCats)], inCats:[...(d.inCats||DEFAULT_CONFIG.inCats)], workshops:(d.workshops||[]).map(x=>({...x}))}; render(); } }, e=>showNotice("설정을 읽지 못했습니다 ("+e.code+")."));
+  configRef.onSnapshot(s=>{ if(s.exists){ const d=s.data(); config={...d, methods:(d.methods||DEFAULT_CONFIG.methods).map(x=>({...x})), outCats:[...(d.outCats||DEFAULT_CONFIG.outCats)], inCats:[...(d.inCats||DEFAULT_CONFIG.inCats)], workshops:(d.workshops||[]).map(x=>({...x}))}; loaded.cfg=true; render(); maybeRunSchedules(); } }, e=>showNotice("설정을 읽지 못했습니다 ("+e.code+")."));
   let first = true;
   monthsRef.onSnapshot(snap=>{
     const next={}; snap.docs.forEach(d=>{ const b=d.data(); if(b && Array.isArray(b.tx)) next[d.id]=b.tx.map(x=>({...x})); });
@@ -3209,7 +3209,7 @@ function snapGap(acct, prev, s){
 let reconTimer=null, reconBusy=false;
 function scheduleRecon(){ clearTimeout(reconTimer); reconTimer=setTimeout(reconcileAll, 400); }
 async function reconcileAll(){
-  if(reconBusy || !loaded.months || !loaded.acc || !monthsRef) return; reconBusy=true;
+  if(reconBusy || !loaded.months || !loaded.acc || !monthsRef || !dataSettled()) return; reconBusy=true;
   try{
     const touched=new Set();
     Object.keys(accounts.snaps).forEach(acct=>{
@@ -3812,16 +3812,34 @@ let billsFixed=false;
 function normBills(){ const L=accounts.bills||[], m=new Map(); let ch=false;
   L.forEach(b=>{ const d=bizDay(b.d); if(d!==b.d) ch=true; const k=b.card+"|"+d, o=m.get(k); if(o) ch=true; if(!o || (+b.ts||0)>=(+o.ts||0)) m.set(k,{...b,d}); });
   if(ch){ accounts.bills=[...m.values()]; billsFixed=true; } }
+/* 새 기기에서 드라이브 내려받기가 끝나기 전(설정·카드 결제일이 아직 기본값)에는 TBU를 새로 만들지 않습니다.
+   예전에는 카드 결제일을 몰라 방금 만든 TBU를 못 찾고 저장할 때마다 또 만드는 일이 생겼습니다(2026-12-14). */
+function dataSettled(){ const S=window.LedgerSync; if(!S) return true; const st=S.status();
+  if(st.state==="syncing" || st.state==="local") return false;      /* 내려받는 중이거나 시작 전 */
+  if(st.last) return true;                                           /* 한 번이라도 다 받았음 */
+  return st.state==="signedout" || st.state==="noconfig";            /* 로그인 안 한 이 기기 전용 장부 */ }
+/* 내려받기가 끝나면 미뤄 둔 자동 작업(TBU·잔액 맞춤·예약 기록)을 돌립니다 */
+if(window.LedgerSync){ let wasSettled=false; LedgerSync.onStatus(()=>{ const ok=dataSettled(); if(ok && !wasSettled){ setTimeout(()=>{ maybeRunSchedules(); scheduleRecon(); },300); } wasSettled=ok; }); }
+/* 같은 카드·같은 청구의 TBU가 여러 개면 가장 먼저 만든 것 하나만 남깁니다(어느 달에 있든) */
+function dedupeTBU(touched){
+  const keep=new Map(), drop=new Set();
+  allTx().filter(t=>t.tbu && t.m).sort((a,b)=>(+a.ts||0)-(+b.ts||0)||String(a.id).localeCompare(String(b.id))).forEach(t=>{ const k=t.m+"|"+(t.bill?bizDay(t.bill):t.d); if(keep.has(k)) drop.add(t.id); else keep.set(k,t); });
+  if(!drop.size) return 0;
+  Object.keys(months).forEach(k=>{ const L=monthTx(k); if(L.some(x=>drop.has(x.id))){ months[k]=L.filter(x=>!drop.has(x.id)); touched.add(k); } });
+  return drop.size;
+}
 function syncTBU(){
-  const touched=new Set(); normBills();
+  const touched=new Set(); normBills(); dedupeTBU(touched);
+  if(!dataSettled()) return touched;
   (accounts.bills||[]).forEach(b=>{ let all=cbTx(b.card,b.d);
     /* 같은 청구에 TBU가 둘 이상(결제일을 바꿔 저장했던 흔적)이면 하나만 남깁니다 */
     const tbus=all.filter(t=>t.tbu); if(tbus.length>1){ const drop=new Set(tbus.slice(1).map(t=>t.id)); tbus.slice(1).forEach(t=>{ const k=t.d.slice(0,7); months[k]=monthTx(k).filter(x=>!drop.has(x.id)); touched.add(k); }); all=all.filter(t=>!drop.has(t.id)); }
     const tbu=all.find(t=>t.tbu), others=sumOf(all.filter(t=>!t.tbu));
     if(!tbu){ /* TBU를 다 찾은 뒤에 금액이 줄어든 거래(환불 반영 등)가 생기면 차액을 다시 TBU로 */
       const gap=(+b.amt||0)-others; if(!b.amt || gap<=0) return;
+      if(allTx().some(t=>t.tbu && t.m===b.card && t.bill && bizDay(t.bill)===bizDay(b.d))) return; /* 결제일 계산이 달라 못 찾았을 뿐 이미 있음 */
       const pm=ymAdd(b.d.slice(0,7),-1), [y,m]=pm.split("-").map(Number);
-      months[pm]=monthTx(pm).concat([{id:uid(), d:pm+"-"+pad(lastDay(y,m)), t:"out", amt:gap, desc:`${(methodOf(b.card)||{}).name||b.card} ${+b.d.slice(5,7)}/${+b.d.slice(8)} 청구 미확인 차액 (TBU)`, cat:TBU_CAT, m:b.card, ent:"me", src:"manual", bill:b.d, tbu:true, ts:Date.now()}]);
+      months[pm]=monthTx(pm).concat([{id:"tbu-"+b.card+"-"+b.d, d:pm+"-"+pad(lastDay(y,m)), t:"out", amt:gap, desc:`${(methodOf(b.card)||{}).name||b.card} ${+b.d.slice(5,7)}/${+b.d.slice(8)} 청구 미확인 차액 (TBU)`, cat:TBU_CAT, m:b.card, ent:"me", src:"manual", bill:b.d, tbu:true, ts:Date.now()}]);
       touched.add(pm); b.ok=false; return; }
     const want=Math.max(0,(+b.amt||0)-others), ym=tbu.d.slice(0,7);
     if(want===0){ months[ym]=monthTx(ym).filter(t=>t.id!==tbu.id); touched.add(ym); b.ok=true; }
