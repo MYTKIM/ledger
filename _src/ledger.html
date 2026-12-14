@@ -2605,7 +2605,8 @@ function saveBudgets(){
   budQ=budQ.catch(()=>{}).then(()=>budRef.set(body)).catch(e=>showNotice("예산을 저장하지 못했습니다 ("+(e&&e.code||"오류")+").")).finally(()=>{ budPending=false; });
   return budQ;
 }
-function maybeRunSchedules(){ if(loaded.months && loaded.bud && loaded.acc) runSchedules(); }
+/* 새 기기에서 드라이브 내려받기가 끝나기 전에는 자동 작업(계정 채우기·TBU·예약 기록)이 기본값을 저장하지 않도록 미룹니다 */
+function maybeRunSchedules(){ if(loaded.months && loaded.bud && loaded.acc && dataSettled()) runSchedules(); }
 /* 공통 계정 목록: 기록·예산·자동이체·사람에서 쓰는 계정은 모두 계정 관리 목록(지출·수입)에 있어야 합니다. 빠진 것은 채워 넣습니다. */
 function ensureCats(){
   if(!config || !Array.isArray(config.outCats)) return false;

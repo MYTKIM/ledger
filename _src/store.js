@@ -220,7 +220,11 @@
           const rc = await download(R.id);
           L = mem.get(path);
           let rec;
-          if (L && L.dirty) {
+          if (L && L.dirty && !isMonths(path) && L.syncedT == null) {
+            /* 이 기기에서 한 번도 드라이브와 맞춘 적 없는 설정 문서(새 기기의 기본값)는 드라이브 것을 씁니다.
+               2026-12-14: 새 기기의 기본 설정이 '나중 저장'으로 취급돼 드라이브 설정을 덮어쓴 사고 방지 */
+            rec = { path, data: rc.data, t: R.t, dirty: false, syncedT: R.t };
+          } else if (L && L.dirty) {
             const data = isMonths(path) ? mergeMonths(L.data, rc.data) : (L.t >= (rc.t || 0) ? L.data : rc.data);
             rec = { path, data, t: Date.now(), dirty: true, syncedT: R.t };
           } else rec = { path, data: rc.data, t: R.t, dirty: false, syncedT: R.t };
