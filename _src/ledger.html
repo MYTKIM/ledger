@@ -1461,6 +1461,20 @@ async function fixDupIds(){
   showNotice(`데이터 점검: ID가 겹친 거래 ${groups.length}묶음을 바로잡았습니다${rep.merged?` (완전히 같은 중복 ${rep.merged}건은 하나로)`:""}. 설정 › 점검·도구 › 데이터 점검에서 확인하세요.`);
   return rep;
 }
+/* 끊어진 정산 연결 정리: 정산 이체(settles)와 원래 거래(settledBy)가 서로를 가리키도록 다시 잇고,
+   어디에도 없는 거래를 가리키는 표시만 지웁니다. 금액·정산 상태(st, settledOn)는 건드리지 않음 */
+function relinkSettles(){
+  const all=allTx(), byId=new Map(all.map(t=>[t.id,t])), touched=new Set(); let n=0;
+  const upd=(t,f)=>{ const k=t.d.slice(0,7); months[k]=monthTx(k).map(x=>x.id===t.id?f({...x}):x); touched.add(k); n++; };
+  all.filter(m=>Array.isArray(m.settles)).forEach(m=>{
+    const want=[...new Set(m.settles.filter(i=>byId.has(i)).concat(all.filter(t=>t.settledBy===m.id).map(t=>t.id)))];
+    if(want.length!==m.settles.length || want.some((i,j)=>i!==m.settles[j])) upd(m,x=>{ if(want.length) x.settles=want; else delete x.settles; x.u=Date.now(); return x; }); });
+  all.filter(t=>t.settledBy && !byId.has(t.settledBy)).forEach(t=>{
+    const m=all.find(x=>Array.isArray(x.settles) && x.settles.includes(t.id));
+    upd(t,x=>{ if(m) x.settledBy=m.id; else delete x.settledBy; x.u=Date.now(); return x; }); });
+  if(touched.size) saveMonths(touched).catch(()=>{});
+  return n;
+}
 /* 점검 화면: ① 바로잡은 ID ② 중복 의심(같은 날·금액·적요) ③ 끊어진 정산 연결 */
 let ckSel=new Set();
 function renderCheck(){
@@ -1481,10 +1495,11 @@ function renderCheck(){
     h+=`<div class="ledger">${susL.map((l,gi)=>l.map((t,j)=>`<div class="ckrow"><label class="ckbox" title="지울 기록으로 체크"><input type="checkbox" data-ck="${esc(t._ym)}|${esc(t.id)}" data-g="${gi}" data-j="${j}"${ckSel.has(t._ym+"|"+t.id)?" checked":""}></label>${row(t)}</div>`).join("")+`<div style="height:6px;background:var(--line)"></div>`).join("")}</div>`;
   } else h+=`<p class="hint">없습니다.</p>`;
   h+=`<h4 style="margin:14px 0 4px">③ 끊어진 정산 연결 ${broken.length}건</h4>`;
-  h+= broken.length ? `<p class="hint" style="margin:0 0 6px">정산 이체와 원래 거래의 연결이 끊긴 기록입니다. 열어서 정산 상태를 확인하세요.</p><div class="ledger">${broken.map(row).join("")}</div>` : `<p class="hint">없습니다.</p>`;
+  h+= broken.length ? `<p class="hint" style="margin:0 0 6px">정산 이체와 원래 거래의 연결이 끊긴 기록입니다. 거래 내용이 맞으면 <button type="button" class="btn small primary" id="ckRelink">연결 정리하기</button> — 서로 가리키는 짝을 찾아 다시 잇고, 없어진 거래를 가리키는 표시만 지웁니다(금액·정산 상태는 그대로).</p><div class="ledger">${broken.map(row).join("")}</div>` : `<p class="hint">없습니다.</p>`;
   const sh=$("ckOv").querySelector(".sheet"), st=sh?sh.scrollTop:0; $("ckBody").innerHTML=h; if(sh) sh.scrollTop=st;
   $("ckBody").querySelectorAll(".row[data-id]").forEach(b=>b.onclick=()=>openTx(b.dataset.ym, b.dataset.id)); /* 점검 화면은 그대로 두고 그 위에 기록 창을 엶 */
   const fx=$("ckFix"); if(fx) fx.onclick=async()=>{ fx.disabled=true; await fixDupIds(); renderCheck(); };
+  const rl=$("ckRelink"); if(rl) rl.onclick=async()=>{ rl.disabled=true; beginUndo(); const n=relinkSettles(); render(); renderCheck(); showUndo(`정산 연결 ${n}건을 정리했습니다.`); };
   /* ② 체크해서 한 번에 지우기 */
   const cbs=[...$("ckBody").querySelectorAll("input[data-ck]")], del=cbs.length?$("ckDel"):null; $("ckDel").hidden=!cbs.length; if(!cbs.length) $("ckSelInfo").textContent="";
   const upd=()=>{ if(!del) return; const on=cbs.filter(c=>c.checked); ckSel=new Set(on.map(c=>c.dataset.ck));
