@@ -6,7 +6,7 @@
 - Cloudflare Pages 프로젝트 `ujin-ledger`가 GitHub `main`을 자동 배포(빌드 없음, 출력 폴더 = 저장소 맨 위). 주소 ledger.jisokri.com(법인 도메인 jisokri.com, Cloudflare DNS) + ujin-ledger.pages.dev.
 - 두 주소 모두 Cloudflare Zero Trust Access 앱 'ledger'(정책 'UJ만', 이메일 일회용 코드)로 보호. 구글 크롬 세이프 브라우징 오판 때문에 옮김 — GitHub Pages(mytkim.github.io/ledger)는 꺼 둠, CNAME 파일 만들지 말 것.
 - 구글 OAuth 클라이언트(프로젝트 ujin-ledger)의 승인된 원본 https://ledger.jisokri.com, 리디렉션 https://ledger.jisokri.com/ . 주소를 바꾸면 여기도 바꿔야 로그인됨.
-- `_headers`: 검색엔진 색인 금지(X-Robots-Tag).
+- `_headers`: 검색엔진 색인 금지(X-Robots-Tag), Cache-Control: no-cache. sw.js는 같은 주소 요청을 cache:'no-cache'로 받음(브라우저 캐시 때문에 '최신 버전으로 다시 열기'가 안 먹던 문제).
 
 ## 구조
 - `_src/` 원본. 고칠 때는 여기만 고친다.

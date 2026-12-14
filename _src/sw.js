@@ -25,7 +25,11 @@ self.addEventListener("fetch", (e) => {
     e.respondWith((async () => {
       const cache = await caches.open(CACHE);
       try {
-        const res = await withTimeout(fetch(req), 4000);
+        /* 브라우저 HTTP 캐시(Cloudflare 기본 브라우저 캐시 4시간 등)를 건너뛰고 늘 서버에 새 판을 물어봄 */
+        const fresh = req.mode === "navigate"
+          ? new Request(req.url, { cache: "no-cache", credentials: "same-origin", redirect: "manual" })
+          : new Request(req, { cache: "no-cache" });
+        const res = await withTimeout(fetch(fresh), 4000);
         if (res && res.ok) cache.put(req.mode === "navigate" ? "./index.html" : req, res.clone());
         return res;
       } catch (_) {
