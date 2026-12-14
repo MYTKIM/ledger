@@ -2882,6 +2882,12 @@ function renderBudEdit(){
     const go=isOpen(g);
     return `<div class="cat-g"><div class="cat-h"><button type="button" class="tg" data-btg="${esc(g)}" aria-expanded="${go}">${go?"▾":"▸"}</button><b>${esc(g)}</b>${g==="지발연"?'<span class="chip corp">법인</span>':""}<span class="cnt">${bT==="in"?"계획":"예산"} ${nb}개 · 월 환산 ${won(gm)}</span></div><div class="cat-body" ${go?"":"hidden"}>${rows}</div></div>`;
   }).join("") || `<div class="hint">조건에 맞는 항목이 없습니다.</div>`;
+  /* 찾는 이름의 계정이 없으면: 여기서 바로 새 계정을 만들고 예산을 정함 */
+  { const nv=bFindQ?catSegs(bFindQ).join("-"):""; if(nv && !catKnown(bT).includes(nv) && (!cats.length || bFindQ.includes("-"))){ /* 찾은 계정이 하나도 없거나 '묶음-하위-이름'으로 쓴 경우만 */
+    box.insertAdjacentHTML("beforeend",`<div class="hint" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span style="flex:1 1 260px"><b>‘${esc(nv)}’</b> 계정이 아직 없습니다. 새 ${bT==="in"?"수입":"지출"} 계정으로 만들고 바로 ${bT==="in"?"계획":"예산"}을 정할 수 있습니다.<br><span style="font-size:12px;color:var(--muted)">이름은 ‘묶음-하위-이름’ 모양으로 (예: <b>지발연-사무실-정수기</b>, <b>지발연-IT구독-도메인</b>). 법인 비용은 법인 묶음 이름으로 시작하세요.</span></span><button type="button" class="btn small primary" id="bNewCat">＋ ‘${esc(nv)}’ 계정 만들고 ${bT==="in"?"계획":"예산"} 정하기</button></div>`);
+    $("bNewCat").onclick=async()=>{ const L=bT==="in"?config.inCats:config.outCats; if(!L.includes(nv)){ const sorted=L.concat([nv]).sort(catOrderSort(bT)); if(bT==="in") config.inCats=sorted; else config.outCats=sorted; config.catAuto=config.catAuto||{}; saveConfig(); }
+      bFindQ=nv; $("bFind").value=nv; renderBudEdit(); const nb=box.querySelector(`[data-new="${CSS.escape(nv)}"]`); if(nb) nb.click(); };
+  } }
   box.querySelectorAll("[data-btg]").forEach(x=>x.onclick=()=>{ if(forceOpen) return; const k=bT+":"+x.dataset.btg; catOpen.has(k)?catOpen.delete(k):catOpen.add(k); catOpenSave(); renderBudEdit(); });
   box.querySelectorAll("[data-fix]").forEach(x=>x.onclick=()=>budCatFix(x.dataset.fix));
   box.querySelectorAll("[data-fxnow]").forEach(x=>x.onclick=async()=>{ x.disabled=true; x.textContent="받는 중…"; await fetchFx(true); renderBudEdit(); });
