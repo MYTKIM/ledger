@@ -4361,7 +4361,14 @@ function lastFromAc(cat){ let best=null; allTx().forEach(t=>{ if(t.t==="in" && t
 $("iFromAc").onchange=()=>updateHint(false);
 /* 같은 수입 항목이 마지막으로 들어온 계좌를 기본으로 */
 function lastInAcct(cat){ let best=null; allTx().forEach(t=>{ if(t.t==="in" && t.cat===cat && !isRecon(t)){ const a=txAcct(t); if(!NOT_ACCT(a) && (!best || t.d>best.d)) best={d:t.d,a}; } }); return best ? best.a : ""; }
-function setType(t){ form.t=t; segSet("typeSeg",t); $("fxRow").hidden = t==="move"; if($("pjBox")) pjFields(); fillCatSelect(t, ""); if(!form.entTouched) autoEnt(); if(t==="in" && !form.ac){ form.ac=lastInAcct($("iCat").value)||mainAcct(); fillAccts(); } if(t==="in" && !editing) fillFromAc(lastFromAc($("iCat").value)); updateHint(true); }
+/* 이체 계정 시작값: 보낸 곳·받은 곳을 보고 고름(직접 고른 뒤엔 안 바꿈). 기본은 '계좌 이체' */
+function moveCatAuto(){
+  if(form.t!=="move" || form.catPicked) return;
+  const f=$("iFrom").value||"", to=$("iTo").value||"", kd=n=>(accounts.list.find(a=>a.name===n)||{}).kind||"";
+  const c = to===VAT_P ? "부가세 납부" : (isPerson(f)||isPerson(to)) ? "맡은 돈·빌려 준 돈" : (kd(f)==="corp" && to && kd(to)!=="corp") ? "법인 정산"
+    : kd(to)==="saving" ? "적금 가입·납입" : kd(f)==="saving" ? "적금 만기·해지" : "계좌 이체";
+  $("iCat").value=c; }
+function setType(t){ form.t=t; segSet("typeSeg",t); $("fxRow").hidden = t==="move"; if($("pjBox")) pjFields(); fillCatSelect(t, ""); if(t==="move") moveCatAuto(); if(!form.entTouched) autoEnt(); if(t==="in" && !form.ac){ form.ac=lastInAcct($("iCat").value)||mainAcct(); fillAccts(); } if(t==="in" && !editing) fillFromAc(lastFromAc($("iCat").value)); updateHint(true); }
 /* 환불 원거래를 고르면 귀속을 원거래와 같게, 법인이면 들어간 곳을 법인 계좌로 */
 $("iRefund").addEventListener("change",()=>{ const o=refundOrig({t:"in", refundOf:$("iRefund").value}); if(!o) return;
   form.ent=o.ent==="corp"?"corp":"me"; form.entTouched=true; segSet("entInSeg",form.ent);
@@ -4381,7 +4388,7 @@ $("iSettle").addEventListener("change",()=>{
 });
 $("iFrom").onchange=$("iTo").onchange=()=>{ $("iPk").value="";
   if((isPerson($("iFrom").value)||isPerson($("iTo").value)) && ["법인 정산","계좌 이체","적금 가입·납입","적금 만기·해지",""].includes($("iCat").value)) $("iCat").value="맡은 돈·빌려 준 돈";
-  updateHint(false); };
+  moveCatAuto(); updateHint(false); };
 $("iCat").onchange=()=>{ form.catPicked=true; form.entTouched=false; autoEnt();
   if(form.t==="in" && !editing){ const la=lastInAcct($("iCat").value); if(la){ form.ac=la; fillAccts(); } fillFromAc(lastFromAc($("iCat").value)); }
   const bi = form.t==="out" ? itemFor($("iCat").value) : null;
