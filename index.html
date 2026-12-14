@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>우진 장부 — 이 기기 데이터 꺼내기</title>
+<style>body{font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#111;line-height:1.6}
+h1{font-size:20px}.box{border:1px solid #ddd;border-radius:10px;padding:14px;margin:14px 0}button{font-size:16px;padding:10px 16px;border-radius:8px;border:0;background:#2563EB;color:#fff;cursor:pointer}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid #eee;padding:4px 6px;text-align:left}.warn{color:#b45309}.ok{color:#15803d}</style></head>
+<body>
+<h1>우진 장부 — 이 기기 데이터 꺼내기 (복구 전용)</h1>
+<p>이 페이지는 <b>동기화를 하지 않습니다.</b> 이 기기(이 앱)에 저장된 장부를 읽어 백업 파일로 내려받기만 합니다. 아무것도 바꾸거나 올리지 않습니다.</p>
+<div class="box" id="sum">읽는 중…</div>
+<div class="box"><button id="dl" disabled>백업 파일 내려받기</button> <span id="msg"></span></div>
+<script>
+(async function(){
+  // 옛 앱의 서비스 워커가 예전 화면을 다시 띄우지 않도록 해제합니다(데이터는 그대로).
+  try{ const rs=await navigator.serviceWorker.getRegistrations(); for(const r of rs) await r.unregister(); }catch(e){}
+  const sum=document.getElementById("sum"), btn=document.getElementById("dl"), msg=document.getElementById("msg");
+  function openDb(){ return new Promise((res,rej)=>{ const r=indexedDB.open("woojin-ledger"); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); r.onupgradeneeded=()=>{ r.transaction.abort(); rej(new Error("이 기기에는 장부 데이터가 없습니다")); }; }); }
+  let recs=[];
+  try{
+    const db=await openDb();
+    if(!db.objectStoreNames.contains("docs")) throw new Error("이 기기에는 장부 데이터가 없습니다");
+    recs=await new Promise((res,rej)=>{ const r=db.transaction("docs","readonly").objectStore("docs").getAll(); r.onsuccess=()=>res(r.result||[]); r.onerror=()=>rej(r.error); });
+  }catch(e){ sum.innerHTML='<b class="warn">'+(e.message||e)+'</b>'; return; }
+  if(!recs.length){ sum.innerHTML='<b class="warn">이 기기에는 장부 데이터가 없습니다.</b>'; return; }
+  const f=t=>t?new Date(t).toLocaleString("ko-KR"):"—";
+  const months=recs.filter(r=>r.path.startsWith("months/")), ntx=months.reduce((a,r)=>a+((r.data&&r.data.tx)||[]).length,0);
+  const acc=(recs.find(r=>r.path==="config/accounts")||{}).data||{}, cfg=(recs.find(r=>r.path==="config/main")||{}).data||{};
+  const snaps=Object.values(acc.snaps||{}).reduce((a,l)=>a+l.length,0);
+  const lastSnaps=Object.entries(acc.snaps||{}).map(([n,l])=>{ const s=l.slice().sort((a,b)=>a.d<b.d?-1:1).pop(); return s?n+" "+s.d+" "+Number(s.bal).toLocaleString("ko-KR")+"원":""; }).filter(Boolean);
+  const latest=Math.max(...recs.map(r=>+r.t||0)), dirty=recs.filter(r=>r.dirty).length;
+  sum.innerHTML=`<div>마지막으로 저장된 때: <b>${f(latest)}</b></div>
+    <div>거래 <b>${ntx.toLocaleString("ko-KR")}건</b> (${months.length}개월) · 결제수단 ${(cfg.methods||[]).length}개 · 계좌 ${(acc.list||[]).length}개 · 잔액 입력 ${snaps}개</div>
+    <div>${dirty?'<span class="warn">드라이브에 아직 안 올라간 문서 '+dirty+'개 포함 (이 파일에 함께 들어갑니다)</span>':'<span class="ok">모든 문서가 동기화된 상태였습니다</span>'}</div>
+    <details style="margin-top:8px"><summary>계좌별 마지막 잔액</summary><div style="font-size:13px">${lastSnaps.join("<br>")}</div></details>
+    <details><summary>문서 목록 (${recs.length})</summary><table><tr><th>문서</th><th>저장 시각</th><th>올림</th></tr>${recs.sort((a,b)=>a.path<b.path?-1:1).map(r=>`<tr><td>${r.path}</td><td>${f(r.t)}</td><td>${r.dirty?"아직":"✓"}</td></tr>`).join("")}</table></details>`;
+  btn.disabled=false;
+  btn.onclick=()=>{ const docs={}; recs.forEach(r=>{ if(r.data!==undefined) docs[r.path]=r.data; });
+    const b={format:"woojin-ledger", v:1, exported:new Date().toISOString(), source:"rescue "+location.origin, docs};
+    const d=new Date(), p=n=>String(n).padStart(2,"0"), name=`ujin-ledger-rescue-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.json`;
+    const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(b)],{type:"application/json"})); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);
+    msg.textContent="내려받기를 시작했습니다: "+name; };
+})();
+</script></body></html>
