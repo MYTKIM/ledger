@@ -68,11 +68,15 @@ button{cursor:pointer}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .wrap{max-width:1240px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 110px}
 
-header.top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px 16px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
-/* 머리 한 줄(2026-12-15): 왼쪽 동기화 · 가운데 연·달 · 오른쪽 탭. 칸을 못 박아 둬서 달 고르기가 숨는 자산·설정에서도 자리가 그대로 */
+header.top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-rows:52px;align-items:center;gap:8px 16px;padding-bottom:12px;border-bottom:2px solid var(--ink)}
+/* 머리(2026-12-15): 왼쪽 동기화 · 가운데 연·달 + 지금 날짜·시각 · 오른쪽 탭.
+   줄 높이를 px로 못 박고 칸도 고정 → 어느 탭에서도(달 고르기가 숨는 자산·설정 포함) 아래 구분선이 같은 높이. 폭마다 줄 수도 탭과 무관하게 같음 */
 header.top .brand{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap} /* 앱 이름은 창 제목에 있으므로 화면에선 숨김(화면 낭독기용 제목으로만 남김) */
-header.top .tools{grid-column:1;grid-row:1;justify-self:start;align-items:center} header.top .month{grid-column:2;grid-row:1;justify-self:center} header.top .views{grid-column:3;grid-row:1;justify-self:end}
-@media (max-width:980px){ header.top{grid-template-columns:minmax(0,1fr) auto} header.top .month{grid-column:2;grid-row:1;justify-self:end} header.top .views{grid-column:1/-1;grid-row:2;justify-self:stretch;display:flex} header.top .views a{flex:1;text-align:center;padding:7px 4px} }
+header.top .tools{grid-column:1;grid-row:1;justify-self:start;align-items:center} header.top .hmid{grid-column:2;grid-row:1;justify-self:center;display:flex;align-items:center;gap:12px} header.top .views{grid-column:3;grid-row:1;justify-self:end}
+.clock{display:grid;line-height:1.15;text-align:center;padding-left:12px;border-left:1px solid var(--line);white-space:nowrap} .clock small{font-size:12px;font-weight:500;color:var(--muted)} .clock b{font-size:17px;font-weight:700;font-family:var(--f-num)}
+header.top .month.off + .clock{border-left:0;padding-left:0}
+@media (max-width:980px){ header.top{grid-template-rows:52px 40px} header.top .views{grid-column:1/-1;grid-row:2;justify-self:stretch;display:flex} header.top .views a{flex:1;text-align:center;padding:7px 4px} }
+@media (max-width:640px){ header.top{grid-template-columns:minmax(0,1fr);grid-template-rows:52px 40px 40px} header.top .hmid{grid-column:1;grid-row:1} header.top .views{grid-column:1;grid-row:2} header.top .tools{grid-column:1;grid-row:3;justify-self:end} }
 .brand h1{margin:0;font-size:20px;font-weight:700;letter-spacing:-.02em}
 .brand p{margin:2px 0 0;color:var(--muted);font-size:13px}
 .month{display:flex;align-items:center;gap:6px}
@@ -289,7 +293,6 @@ table.cfg input,table.cfg select{width:100%;border:1px solid var(--line);border-
 .views a[aria-current="page"]{background:var(--ink);color:var(--paper)}
 .dash{margin-top:20px;display:grid;gap:24px}
 .dash[hidden]{display:none}
-@media (max-width:640px){ header.top .month.off{display:none} }
 .dash-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 .dash-bar p{margin:0;color:var(--muted);font-size:13px}
 .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden}
@@ -477,10 +480,13 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:13px;paddi
     <div class="brand">
       <h1>우진 통합 장부</h1>
     </div>
-    <div class="month" aria-label="월 선택">
-      <button id="prevM" aria-label="이전 달"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <button class="label" id="mPick" type="button" aria-label="연도와 달 고르기"><small id="mYear">2026</small><span id="mLabel">10월</span></button>
-      <button id="nextM" aria-label="다음 달"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="hmid">
+      <div class="month" aria-label="월 선택">
+        <button id="prevM" aria-label="이전 달"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="label" id="mPick" type="button" aria-label="연도와 달 고르기"><small id="mYear">2026</small><span id="mLabel">10월</span></button>
+        <button id="nextM" aria-label="다음 달"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      <div class="clock" id="nowClock" aria-label="지금 날짜와 시각"><small id="nowDate"></small><b id="nowTime"></b></div>
     </div>
     <div class="tools" aria-label="동기화 상태"></div>
     <nav class="views" aria-label="화면 선택"><a href="#home" id="vHome" aria-current="page">홈<span class="badge" id="todoBadge" hidden></span></a><a href="#tx" id="vLedger">거래</a><a href="#dashboard" id="vDash">분석</a><a href="#budget" id="vBud">예산</a><a href="#accounts" id="vAcc">자산</a><a href="#settings" id="vSet">⚙ 설정</a></nav>
@@ -1156,6 +1162,11 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:13px;paddi
 <script src="store.js"></script>
 <script>
 (function(){
+/* 머리 가운데 지금 날짜·시각(이 기기 시각, 15초마다 확인해 분이 바뀌면 고침) */
+(function(){ const D=document.getElementById("nowDate"), T=document.getElementById("nowTime"); if(!D||!T) return; const W="일월화수목금토"; let last="";
+  const tick=()=>{ const n=new Date(), p=x=>String(x).padStart(2,"0"), k=`${n.getFullYear()}${p(n.getMonth()+1)}${p(n.getDate())}${p(n.getHours())}${p(n.getMinutes())}`; if(k===last) return; last=k;
+    D.textContent=`${n.getMonth()+1}.${n.getDate()} (${W[n.getDay()]})`; T.textContent=`${p(n.getHours())}:${p(n.getMinutes())}`; };
+  tick(); setInterval(tick,15000); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) tick(); }); })();
 /* 4-3: 기기별 글자 크기(보통·크게·아주 크게) — 화면 전체를 같은 비율로 키움 */
 (function(){ const K="ldg_font_scale"; const ap=v=>{ v=+v||1; document.documentElement.style.zoom = v===1 ? "" : String(v); };
   let v="1"; try{ v=localStorage.getItem(K)||"1"; }catch(e){} ap(v);
