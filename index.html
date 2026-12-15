@@ -2041,7 +2041,9 @@ function renderLedger(tx){
   if(view.text){ const q=view.text.toLowerCase(); list=list.filter(t=>(t.desc||"").toLowerCase().includes(q)||(t.cat||"").toLowerCase().includes(q)); }
   // 주차 버튼: 다른 조건을 적용한 뒤의 주별 건수를 보여 주고, 켠 주차만 남깁니다
   const wb=$("wkBar");
-  if(view.ent==="pending" || view.scope!=="month"){ wb.hidden=true; }
+  if(view.ent==="pending" || view.scope!=="month"){ wb.hidden=false; /* 주차 버튼 대신 지금 무엇을 보는지와 이 달로 돌아가는 단추 */
+    wb.innerHTML=`<span class="wl">지금 보기: ${view.ent==="pending"?"나갈 예정(모든 달)":esc(scopeTxt())} · 주차 버튼은 한 달을 볼 때 나옵니다</span><button type="button" class="clr" id="wkMonth">${+curYM.slice(5)}월 거래로 보기</button>`;
+    $("wkMonth").onclick=()=>{ toMonthView(); render(); }; }
   else {
     wb.hidden=false;
     const ws=weeksOf(curYM), cnt={}; list.forEach(t=>{ const n=weekOfDay(curYM,+t.d.slice(8,10)); cnt[n]=(cnt[n]||0)+1; });
@@ -3620,14 +3622,14 @@ function renderMP(){
   $("mpY").textContent=mpY;
   const has=new Set(Object.keys(months).filter(k=>monthTx(k).length));
   $("mpGrid").innerHTML=Array.from({length:12},(_,i)=>{ const k=mpY+"-"+pad(i+1); return `<button type="button" data-k="${k}" class="${has.has(k)?"has":""} ${k===CUR_YM?"now":""}" aria-current="${k===curYM?"true":"false"}">${i+1}월</button>`; }).join("");
-  $("mpGrid").querySelectorAll("button").forEach(b=>b.onclick=()=>{ curYM=b.dataset.k; closeOv("mpOv"); render(); });
+  $("mpGrid").querySelectorAll("button").forEach(b=>b.onclick=()=>{ curYM=b.dataset.k; toMonthView(); closeOv("mpOv"); render(); });
   const ys=[...new Set([...has].map(k=>+k.slice(0,4)).concat([+CUR_YM.slice(0,4)]))].sort();
   $("mpChips").innerHTML=ys.length>1?ys.map(y=>`<button type="button" class="btn small" data-y="${y}"${y===mpY?' style="border-color:var(--ink)"':""}>${y}년</button>`).join(""):"";
   $("mpChips").querySelectorAll("[data-y]").forEach(b=>b.onclick=()=>{ mpY=+b.dataset.y; renderMP(); });
 }
 $("mPick").onclick=()=>{ mpY=+curYM.slice(0,4); renderMP(); openOv("mpOv"); };
 $("mpPrevY").onclick=()=>{ mpY--; renderMP(); }; $("mpNextY").onclick=()=>{ mpY++; renderMP(); };
-$("mpNow").onclick=()=>{ curYM=CUR_YM; closeOv("mpOv"); render(); };
+$("mpNow").onclick=()=>{ curYM=CUR_YM; toMonthView(); closeOv("mpOv"); render(); };
 document.querySelector(".brand h1").onclick=()=>{ location.hash="#home"; curYM=CUR_YM; render(); };
 
 /* ---------- 계정 관리 ---------- */
@@ -4144,7 +4146,10 @@ $("catAdd").onclick=()=>catAddName($("catNew").value);
 $("catNew").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); catAddName($("catNew").value); } });
 
 /* ---------- 이벤트: 월/필터 ---------- */
-function shiftMonth(d){ let [y,m]=curYM.split("-").map(Number); m+=d; while(m<1){m+=12;y--;} while(m>12){m-=12;y++;} curYM=y+"-"+pad(m); render(); }
+function shiftMonth(d){ let [y,m]=curYM.split("-").map(Number); m+=d; while(m<1){m+=12;y--;} while(m>12){m-=12;y++;} curYM=y+"-"+pad(m); toMonthView(); render(); }
+/* 머리에서 달을 바꾸면 거래 목록도 그 달로: '나갈 예정'만 보기·이 분기·올해·전체 기간 보기를 풀고 이 달 보기로 돌림(2026-12-15).
+   전에는 홈에서 '나갈 예정'을 누르거나 기간을 바꾼 뒤엔 머리의 달을 바꿔도 목록이 그대로이고 주차 버튼이 사라졌음 */
+function toMonthView(){ if(view.ent==="pending"){ view.ent="all"; segSet("entSeg","all"); } if(view.scope!=="month"){ view.scope="month"; $("fScope").value="month"; } }
 $("prevM").onclick=()=>shiftMonth(-1); $("nextM").onclick=()=>shiftMonth(1);
 function segBind(id, cb){ const s=$(id); s.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ s.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false")); cb(b.dataset.v); })); }
 function segSet(id, v){ $(id).querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.v===v?"true":"false")); }
