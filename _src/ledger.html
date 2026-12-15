@@ -149,6 +149,11 @@ section h2 .aside{text-transform:none;letter-spacing:0;font-weight:400;font-size
 .bar .track i.corp{background:var(--corp)} .bar .track i.me{background:var(--me)} .bar .track i.in{background:var(--in)} .bar .track i.in[data-split]{opacity:.55}
 .empty-s{color:var(--muted);font-size:13px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+/* 머리의 법인·개인 보기 하나로 화면마다의 전환을 대신함(2026-12-16) */
+header.top .month .gent{margin-left:12px;flex:none} header.top .month .gent button{width:auto;height:32px;border:0;border-radius:0;padding:0 10px;font-size:13px;white-space:nowrap;display:inline-flex;align-items:center}
+#catSeg,#ogScope,#avgSeg,#mxSeg{display:none!important}
+#entSeg button[data-v="all"],#entSeg button[data-v="corp"],#entSeg button[data-v="me"]{display:none}
+.basis{color:var(--muted);font-size:13px} .tot .s.basis{margin-top:4px}
 .seg button{border:0;background:none;padding:6px 11px;font-size:13px;font-weight:500;color:var(--muted)}
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
 
@@ -195,6 +200,9 @@ section h2 .aside{text-transform:none;letter-spacing:0;font-weight:400;font-size
 .jump .jl{font-size:13px;color:var(--muted);white-space:nowrap;margin-right:2px}
 .jump button{flex:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:5px 11px;font-size:13px;white-space:nowrap;cursor:pointer}
 .jump button:hover{background:var(--sunk)}
+.jump button.jg{font-weight:600} .jump button.jg small{font-weight:400;color:var(--muted);font-size:12px} .jump button.jg .ar{font-size:11px;color:var(--muted)}
+.jump button.jg[aria-expanded="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)} .jump button.jg[aria-expanded="true"] small,.jump button.jg[aria-expanded="true"] .ar{color:var(--paper)}
+.jump.jsub{margin-top:-8px} .jump.jsub button{padding:4px 10px}
 .jump .cust{margin-left:auto;border-style:dashed} .jump .cust[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-style:solid}
 .undo{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 76px);z-index:60;background:var(--ink);color:var(--paper);border-radius:10px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:calc(100vw - 32px);font-size:14px}
 .undo button{border:0;background:none;color:var(--paper);font-weight:700;cursor:pointer;text-decoration:underline;font-size:14px} .undo #undoX{text-decoration:none;opacity:.7;font-size:16px}
@@ -438,6 +446,11 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:13px;paddi
 .choice .opt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:10px}
 .choice .opt select{flex:1;min-width:140px;border:1px solid var(--line);border-radius:6px;padding:6px;background:var(--paper)}
 @media (prefers-reduced-motion:no-preference){.row,.btn,.methods button{transition:background .12s,border-color .12s}}
+#txForm.advOff .adv{display:none!important}
+.advtgl{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;padding:9px 12px;border:1px dashed var(--line);border-radius:10px;font-size:14px;color:var(--ink)}
+.advtgl:hover{background:var(--sunk)} .advtgl:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.advtgl .advl{color:var(--muted);font-size:13px} .advtgl .advon{color:var(--corp);font-size:13px;font-weight:600}
+#txForm:not(.advOff) .advtgl .ar{display:inline-block;transform:rotate(90deg)}
 </style>
 
 <div class="wrap">
@@ -454,6 +467,7 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:13px;paddi
         <button id="prevM" aria-label="이전 달"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <button class="label" id="mPick" type="button" aria-label="연도와 달 고르기"><small id="mYear">2026</small><span id="mLabel">10월</span></button>
         <button id="nextM" aria-label="다음 달"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <span class="seg gent" id="gEntSeg" role="group" aria-label="법인·개인 보기 (모든 화면)"><button type="button" data-v="all" aria-pressed="true">전체</button><button type="button" data-v="corp" aria-pressed="false">법인</button><button type="button" data-v="me" aria-pressed="false">개인</button></span>
       </div>
     </div>
     <nav class="views" aria-label="화면 선택"><a href="#home" id="vHome" aria-current="page">홈<span class="badge" id="todoBadge" hidden></span></a><a href="#tx" id="vLedger">거래</a><a href="#dashboard" id="vDash">분석</a><a href="#budget" id="vBud">예산</a><a href="#accounts" id="vAcc">자산</a><a href="#settings" id="vSet">⚙ 설정</a></nav>
@@ -484,7 +498,7 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:13px;paddi
           <div class="tot corp" data-tot="corp" role="button" tabindex="0" title="이 달 법인 지출 보기"><div class="k"><span class="dot corp"></span>법인 지출 <span class="tc" id="nCorp"></span></div><div class="v num" id="tCorp">0원</div></div>
           <div class="tot me" data-tot="me" role="button" tabindex="0" title="이 달 개인 지출 보기"><div class="k"><span class="dot me"></span>개인 지출 <span class="tc" id="nMe"></span></div><div class="v num" id="tMe">0원</div></div>
           <div class="tot warn" id="tPendBox" role="button" tabindex="0" title="정산 대기만 보기"><div class="k"><span class="dot warn"></span>법인 정산 받을 돈 (전체 기간) <span class="tc" id="nPend"></span></div><div class="v num" id="tPend">0원</div></div>
-          <div class="tot" data-tot="net" role="button" tabindex="0" title="이 달 수입·지출 거래를 거래 탭에서 보기"><div class="k">수입 − 지출</div><div class="v num" id="tNet">0원</div></div>
+          <div class="tot" data-tot="net" role="button" tabindex="0" title="이 달 수입·지출 거래를 거래 탭에서 보기"><div class="k">수입 − 지출</div><div class="v num" id="tNet">0원</div><div class="s basis">기록 기준 · 이 달 들어온 돈 − 나간 돈 (통장 잔액 아님)</div></div>
           <div class="tot bud" id="tBudBox" role="button" tabindex="0" title="예산 탭에서 항목별로 보기" hidden><div class="k">이 달 예산 <span class="tc" id="nBud"></span></div><div class="v num" id="tBud"></div><div id="tBudBar"></div><div class="s" id="tBudSub" style="font-size:13px;color:var(--muted);margin-top:4px"></div></div>
         </div>
       </section>
@@ -794,20 +808,7 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:13px;paddi
         <div class="f"><label for="iAmt">금액 (원)</label><input id="iAmt" class="big" inputmode="numeric" placeholder="0" required></div>
       </div>
       <div class="f" id="entRow"><span class="lbl">귀속 <small style="font-weight:400;color:var(--muted)">고른 쪽 기본 계정이 먼저 선택되고 그쪽 계정이 목록 위에 옵니다</small></span><span class="seg" id="entInSeg"><button type="button" data-v="corp" aria-pressed="false">법인</button><button type="button" data-v="me" aria-pressed="true">개인</button></span></div>
-      <div class="f" id="fxRow"><label class="check" style="font-size:13px"><input type="checkbox" id="iFxOn" style="width:auto"> 외화로 입력 (달러·위안 등)</label>
-        <div class="brow" id="fxBox" hidden style="margin-top:6px">
-          <label class="fld" style="flex:0 1 150px">통화<select id="iCur"></select></label>
-          <label class="fld">외화 금액<span style="display:flex;gap:4px"><input id="iUsd" inputmode="decimal" placeholder="예: 30.4" style="flex:1;min-width:0"><button type="button" class="btn small" id="iDot" title="소수점 넣기 (키패드에 점이 없을 때)" aria-label="소수점 넣기">.</button></span></label>
-          <label class="fld">환율 (원/<span id="iCurL">USD</span>)<input id="iRate" inputmode="decimal"></label>
-          <label class="fld" style="flex:0 1 90px">수수료 %<input id="iFee" inputmode="decimal" placeholder="0"></label>
-          <label class="fld" id="paidL" hidden>낸 금액 (원) <small style="font-weight:400;color:var(--muted)">상품권·현금으로 건넨 돈</small><input id="iPaid" inputmode="numeric" placeholder="예: 60,000"></label>
-          <button type="button" class="btn small" id="iFxGet">오늘 환율 받기</button>
-          <div class="hint" id="fxHint" style="flex-basis:100%;margin:0"></div>
-        </div></div>
       <div class="f"><label for="iDesc">적요</label><input id="iDesc" placeholder="예: 코스트코, SALT 점심, 오태호회계사"></div>
-      <div class="f" id="t2Row" hidden><label style="display:flex;gap:8px;align-items:center;font-size:13.5px"><input type="checkbox" id="iT2" style="width:auto"> <span><b>십2조</b> <small style="color:var(--muted)">홈의 ‘십2조’ 칸에 따로 모아 이번 달·분기·올해 합계로 보여 줍니다 (법인·개인 모두)</small></span></label></div>
-      <div class="f" id="spRow" hidden><label class="chk" style="display:flex;gap:8px;align-items:center;font-size:13.5px"><input type="checkbox" id="iXavg" style="width:auto"> <span><b>평균에서 빼기</b> (특별 지출) <small style="color:var(--muted)">합계·계정·예산에는 그대로 잡히고, 생활비 평균·예상 지출·순흐름에서만 빠집니다</small></span></label>
-        <div style="font-size:13px;color:var(--muted);margin-top:4px" id="spCatTxt"></div></div>
       <div class="f"><label for="iCat">계정 (지출 항목)</label><select id="iCat"></select><div class="hint" id="budHint" hidden style="margin-top:6px;font-size:13px"></div></div>
       <div class="two" id="moveRow" hidden>
         <div class="f"><label for="iFrom">보낸 계좌</label><select id="iFrom"></select></div>
@@ -826,7 +827,21 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:13px;paddi
       </div>
       <div class="f" id="payViaRow" hidden><label for="iPayVia" id="pvLbl">페이로 낸 돈이 실제로 나간 수단</label><select id="iPayVia"></select></div>
       <div class="f" id="instRow" hidden><label for="iInst">할부</label><select id="iInst"><option value="">일시불</option><option value="2">2개월</option><option value="3">3개월</option><option value="4">4개월</option><option value="5">5개월</option><option value="6">6개월</option><option value="7">7개월</option><option value="8">8개월</option><option value="9">9개월</option><option value="10">10개월</option><option value="11">11개월</option><option value="12">12개월</option><option value="18">18개월</option><option value="24">24개월</option></select></div>
-      <details class="split" id="splitBox" hidden><summary>적립 · 실질 가격 <span id="splitSum" class="aside"></span></summary>
+      <button type="button" class="advtgl" id="advTgl" aria-expanded="false"><span class="ar">▸</span> <b>고급</b> <span class="advl">외화 · 십2조 · 평균에서 빼기 · 적립 · 프로젝트</span> <span class="advon" id="advOn"></span></button>
+      <div class="f adv" id="fxRow"><label class="check" style="font-size:13px"><input type="checkbox" id="iFxOn" style="width:auto"> 외화로 입력 (달러·위안 등)</label>
+        <div class="brow" id="fxBox" hidden style="margin-top:6px">
+          <label class="fld" style="flex:0 1 150px">통화<select id="iCur"></select></label>
+          <label class="fld">외화 금액<span style="display:flex;gap:4px"><input id="iUsd" inputmode="decimal" placeholder="예: 30.4" style="flex:1;min-width:0"><button type="button" class="btn small" id="iDot" title="소수점 넣기 (키패드에 점이 없을 때)" aria-label="소수점 넣기">.</button></span></label>
+          <label class="fld">환율 (원/<span id="iCurL">USD</span>)<input id="iRate" inputmode="decimal"></label>
+          <label class="fld" style="flex:0 1 90px">수수료 %<input id="iFee" inputmode="decimal" placeholder="0"></label>
+          <label class="fld" id="paidL" hidden>낸 금액 (원) <small style="font-weight:400;color:var(--muted)">상품권·현금으로 건넨 돈</small><input id="iPaid" inputmode="numeric" placeholder="예: 60,000"></label>
+          <button type="button" class="btn small" id="iFxGet">오늘 환율 받기</button>
+          <div class="hint" id="fxHint" style="flex-basis:100%;margin:0"></div>
+        </div></div>
+      <div class="f adv" id="t2Row" hidden><label style="display:flex;gap:8px;align-items:center;font-size:13.5px"><input type="checkbox" id="iT2" style="width:auto"> <span><b>십2조</b> <small style="color:var(--muted)">홈의 ‘십2조’ 칸에 따로 모아 이번 달·분기·올해 합계로 보여 줍니다 (법인·개인 모두)</small></span></label></div>
+      <div class="f adv" id="spRow" hidden><label class="chk" style="display:flex;gap:8px;align-items:center;font-size:13.5px"><input type="checkbox" id="iXavg" style="width:auto"> <span><b>평균에서 빼기</b> (특별 지출) <small style="color:var(--muted)">합계·계정·예산에는 그대로 잡히고, 생활비 평균·예상 지출·순흐름에서만 빠집니다</small></span></label>
+        <div style="font-size:13px;color:var(--muted);margin-top:4px" id="spCatTxt"></div></div>
+      <details class="split adv" id="splitBox" hidden><summary>적립 · 실질 가격 <span id="splitSum" class="aside"></span></summary>
         <p class="hint" id="splitOldHint" hidden style="margin:4px 0 6px">금액 칸에는 <b>상품 가격 전체</b>를 넣고, 상품권·포인트·현금 등으로 낸 몫만 여기에 적으세요. 나머지는 위에서 고른 결제수단으로 낸 것으로 봅니다.</p>
         <div id="partRows" class="parts" hidden></div>
         <button type="button" class="btn small" id="partAdd" hidden>+ 다른 수단으로 낸 몫 더하기</button>
@@ -842,7 +857,7 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:13px;paddi
         <div class="f"><label for="iMx">수단 이름</label><input id="iMx" placeholder="예: 알리페이, 현지 현금"></div>
         <div class="f"><label for="iVia">실제로 돈이 나간 곳</label><select id="iVia"></select></div>
       </div>
-      <div class="f" id="wsRow"><label for="iWs">프로젝트·행사</label><select id="iWs"></select>
+      <div class="f adv" id="wsRow"><label for="iWs">프로젝트·행사</label><select id="iWs"></select>
         <div class="brow" id="pjBox" hidden style="margin-top:6px">
           <label class="fld">비용 대상<select id="iBf"></select></label>
           <label class="fld">목적<select id="iPur"></select></label>
@@ -2248,7 +2263,7 @@ function renderDash(){
   $("kpis").innerHTML=[
     ["수입",won(A.inc),delta(A.inc,P.inc,false)],
     ["지출",won(A.out),delta(A.out,P.out,true)],
-    ["순현금흐름",(net<0?"−":"")+won(Math.abs(net)),`<span class="${net>=0?"good":"bad"}">${net>=0?"남은 돈":"부족한 돈"}</span>`],
+    ["순현금흐름",(net<0?"−":"")+won(Math.abs(net)),`<span class="${net>=0?"good":"bad"}">${net>=0?"남은 돈":"부족한 돈"}</span> <span class="basis">· 기록 기준: 기간 수입 − 지출</span>`],
     ["저축률",A.inc?pctTxt(save):"—",`<span style="color:var(--muted)">(수입 − 지출) ÷ 수입</span>`],
     ["법인 지출 비중",A.out?pctTxt(pct(A.corp,A.out)):"—",`<span style="color:var(--muted)">법인 ${won(A.corp)} · 개인 ${won(A.me)}</span>`]
   ].map(k=>`<div class="kpi"><div class="k">${k[0]}</div><div class="v num">${k[1]}</div><div class="s">${k[2]}</div></div>`).join("");
@@ -2359,6 +2374,7 @@ document.querySelectorAll("#setView [data-go]").forEach(b=>b.onclick=()=>{ const
 /* 화면 위 바로 가기: 지금 화면의 큰 제목들을 버튼으로 늘어놓고, 누르면 그 자리로 내려갑니다 */
 function view0(){ const h=location.hash; return h==="#dashboard"?"dash":h==="#accounts"?"acc":h==="#budget"?"bud":h==="#settings"?"set":"ledger"; }
 function buildJump(){
+  if($("jumpSub")) $("jumpSub").hidden=true;
   const vw=["ledgerView","dashView","accView","budView","setView"].map(id=>$(id)).find(v=>v&&!v.hidden), bar=$("jumpBar"); if(!vw){ bar.hidden=true; return; }
   const hs=[...vw.querySelectorAll("section > h2, .panel > h3, .panel > .ph > h3, .ledger-head > h2, .panel > h2, h2.grp")].filter(h=>h.offsetParent!==null);
   const items=hs.map((h,i)=>{ const c=h.cloneNode(true); c.querySelectorAll(".aside,button,.x,.tag").forEach(x=>x.remove()); const t=c.textContent.replace(/\s+/g," ").trim(); if(!h.id) h.id="jmp-"+vw.id+"-"+i; return t?{id:h.id,t}:null; }).filter(Boolean);
@@ -2367,11 +2383,28 @@ function buildJump(){
   const custL = monthTx(curYM).filter(isCustody), custN = custL.length;
   const showCust = custOn && (view0()==="ledger"||view0()==="dash");
   if(items.length<2 && !showCust){ bar.hidden=true; return; }
-  bar.innerHTML=(items.length>=2?`<span class="jl">바로 가기</span>`+items.map(x=>`<button type="button" data-jump="${x.id}">${esc(x.t.length>16?x.t.slice(0,15)+"…":x.t)}</button>`).join(""):"")
+  /* 항목이 많으면(7개 이상) 묶음 칩만 보이고, 묶음을 누르면 그 자리로 가면서 아래 줄에 안의 카드 칩이 펼쳐짐(2026-12-16) */
+  const grpOf=(x)=>{ const h=document.getElementById(x.id); if(!h) return null;
+    if(vw.id==="dashView"){ const t=x.t; return /추이/.test(t)?"추이":/구성|프로젝트/.test(t)?"구성":/평균|상위|예산/.test(t)?"항목·예산":/계좌|결제수단/.test(t)?"계좌·수단":"기타"; }
+    if(h.tagName==="H2"){ grpOf.cur=x.t; return x.t; } return grpOf.cur||null; }; /* 문서 순서대로: 바로 앞의 큰 제목(h2) 묶음 */
+  let groups=null;
+  if(items.length>=7){ const G=[]; items.forEach(x=>{ const g=grpOf(x); if(!g) return; let e=G.find(y=>y.g===g); if(!e){ e={g,first:x.id,kids:[]}; G.push(e); } if(document.getElementById(x.id).tagName!=="H2" || vw.id==="dashView") e.kids.push(x); });
+    if(G.length>=2 && G.length<items.length) groups=G; }
+  const chip=x=>`<button type="button" data-jump="${x.id}">${esc(x.t.length>16?x.t.slice(0,15)+"…":x.t)}</button>`;
+  const openG = groups ? (groups.find(g=>g.g===(jumpOpen[vw.id]||""))||null) : null;
+  bar.innerHTML=(items.length>=2?`<span class="jl">바로 가기</span>`+(groups
+      ? groups.map(g=>`<button type="button" class="jg" data-jg="${esc(g.g)}" data-jump="${g.first}" aria-expanded="${openG===g}">${esc(g.g)}${g.kids.length>1?` <small>${g.kids.length}</small>`:""} <span class="ar">▾</span></button>`).join("")
+      : items.map(chip).join("")):"")
     +(showCust ? `<button type="button" id="custTgl" class="cust" aria-pressed="${!!view.noCust}" title="${esc(custN?"이 달 해당: "+custL.map(t=>`${+t.d.slice(8)}일 ${t.desc||t.cat} ${won(t.amt)}`).join(", "):"이 달에는 사람에게 묶인 계정의 수입·지출이 없습니다. 대상자 설정의 ‘자동으로 묶을 계정’과 기록의 계정이 같은지 확인하세요.")}">${view.noCust?"✓ 예수금(맡은 돈) 제외 중":"예수금(맡은 돈) 제외"} · 이 달 ${custN}건</button>`:"");
   if($("custTgl")) $("custTgl").onclick=()=>{ view.noCust=!view.noCust; render(); };
-  bar.querySelectorAll("[data-jump]").forEach(b=>b.onclick=()=>{ const el=document.getElementById(b.dataset.jump); if(el){ const y=el.getBoundingClientRect().top+window.scrollY-12; window.scrollTo({top:y,behavior:"smooth"}); } });
+  /* 펼친 묶음의 카드 칩 줄 */
+  let sub=$("jumpSub"); if(!sub){ sub=document.createElement("nav"); sub.id="jumpSub"; sub.className="jump jsub"; sub.setAttribute("aria-label","묶음 안 바로 가기"); bar.after(sub); }
+  sub.hidden = !(openG && openG.kids.length>1); sub.innerHTML = sub.hidden ? "" : `<span class="jl">${esc(openG.g)} ›</span>`+openG.kids.map(chip).join("");
+  const go=id=>{ const el=document.getElementById(id); if(el){ const y=el.getBoundingClientRect().top+window.scrollY-12; window.scrollTo({top:y,behavior:"smooth"}); } };
+  bar.querySelectorAll("[data-jump]").forEach(b=>b.onclick=()=>{ if(b.dataset.jg!==undefined){ jumpOpen[vw.id] = jumpOpen[vw.id]===b.dataset.jg ? "" : b.dataset.jg; buildJump(); } go(b.dataset.jump); });
+  sub.querySelectorAll("[data-jump]").forEach(b=>b.onclick=()=>go(b.dataset.jump));
 }
+const jumpOpen={};
 
 /* ---------- 예산 ---------- */
 /* 예산 항목 키: 지출 "c:계정", 수입 "i:계정" */
@@ -2605,7 +2638,7 @@ function renderBud(){
   $("bKpis").innerHTML=[
     [W(`${mo}월 예산`,`${mo}월 수입 계획`),won(mA),`<span style="color:var(--muted)">${hasPlan(ym)?"시트 계획":W("앱 예산","앱 계획")} · ${mRows.length}개 항목</span>`],
     [W(`${mo}월 사용 (예산 항목)`,`${mo}월 입금 (계획 항목)`),won(mU),(T==="in" ? (mA?`<span class="${mU>=mA?"good":""}">계획의 ${pctTxt(mU/mA*100)}</span>`:`<span style="color:var(--muted)">계획 없음</span>`) : bBarTxt(mU,mA))],
-    (T==="in" ? [`${mo}월 남은 계획`,sgn(mA-mU),`<span class="${mU>=mA?"good":""}">${mU>=mA?"계획 달성":"아직 덜 들어옴"}</span>`] : [`${mo}월 더 쓸 수 있는 돈`,sgn(mA-mU-mP),`<span style="color:var(--muted)">남은 예산 ${sgn(mA-mU)}${mP?` − 나갈 예정 ${won(mP)}`:""}</span>`]),
+    (T==="in" ? [`${mo}월 남은 계획`,sgn(mA-mU),`<span class="${mU>=mA?"good":""}">${mU>=mA?"계획 달성":"아직 덜 들어옴"}</span>`] : [`${mo}월 더 쓸 수 있는 돈`,sgn(mA-mU-mP),`<span class="basis">예산 기준 · 남은 예산 ${sgn(mA-mU)}${mP?` − 나갈 예정 ${won(mP)}`:""} (통장 잔액 아님)</span>`]),
     [`${y}년 누적 · 계획 대비`,(yU-yP>0?"+":"")+sgn(yU-yP),`<span style="color:var(--muted)">계획 ${won(yP)} · ${W("사용","입금")} ${won(yU)}</span>`],
     [W("예산 밖 지출","계획 밖 수입"),won(nbT),`<span style="color:var(--muted)">${mo}월 · ${nb.length}개 항목</span>`]
   ].map(k=>`<div class="kpi"><div class="k">${k[0]}</div><div class="v num">${k[1]}</div><div class="s">${k[2]}</div></div>`).join("");
@@ -3191,7 +3224,8 @@ function renderAcc(){
   const base=st.a6.n?st.a6:st.a3; const net=base.inc-base.out;
   const avail=liquid-upcoming+recv-Math.max(PT.hold,0);
   $("fKpis").innerHTML=[
-    ["가용 잔액",won(liquid),missing.length?`<span class="bad">잔액 미입력: ${missing.map(esc).join(", ")}</span>`:`<span style="color:var(--muted)">가용 계좌 추적 합계</span>`],
+    ["가용 잔액",won(liquid),missing.length?`<span class="bad">잔액 미입력: ${missing.map(esc).join(", ")}</span>`:`<span class="basis">통장 기준 · 가용 계좌 잔액 합계</span>`],
+    ["지금 쓸 수 있는 돈",won(avail),`<span class="basis">통장 기준 · 가용 잔액 − 카드 결제 예정 + 정산 받을 돈${(accounts.people||[]).length?" − 맡아 둔 돈":""}</span>`],
     ["카드 결제 예정",won(upcoming),`<span style="color:var(--muted)">아직 빠져나가지 않은 카드값</span>`],
     ["정산 받을 돈",won(recv),`<span style="color:var(--muted)">법인에서 들어올 돈</span>`],
     ...(accounts.list.some(a=>isGiftK(a.kind))?[["상품권·포인트",won(giftSum),`<span style="color:var(--muted)">현금 아님 · 가용 잔액에 안 넣음</span>`]]:[]),
@@ -4106,12 +4140,21 @@ $("catNew").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefaul
 function shiftMonth(d){ let [y,m]=curYM.split("-").map(Number); m+=d; while(m<1){m+=12;y--;} while(m>12){m-=12;y++;} curYM=y+"-"+pad(m); toMonthView(); render(); }
 /* 머리에서 달을 바꾸면 거래 목록도 그 달로: '나갈 예정'만 보기·이 분기·올해·전체 기간 보기를 풀고 이 달 보기로 돌림(2026-12-15).
    전에는 홈에서 '나갈 예정'을 누르거나 기간을 바꾼 뒤엔 머리의 달을 바꿔도 목록이 그대로이고 주차 버튼이 사라졌음 */
-function toMonthView(){ if(view.ent==="pending"){ view.ent="all"; segSet("entSeg","all"); } if(view.scope!=="month"){ view.scope="month"; $("fScope").value="month"; } }
+function toMonthView(){ if(view.ent==="pending"){ view.ent=gEnt; segSet("entSeg","_"); } if(view.scope!=="month"){ view.scope="month"; $("fScope").value="month"; } }
 $("prevM").onclick=()=>shiftMonth(-1); $("nextM").onclick=()=>shiftMonth(1);
 function segBind(id, cb){ const s=$(id); s.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ s.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false")); cb(b.dataset.v); })); }
 function segSet(id, v){ $(id).querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.v===v?"true":"false")); }
 segBind("catSeg", v=>{ view.catEnt=v; render(); });
-segBind("entSeg", v=>{ view.ent=v; render(); });
+/* 거래 화면 '미정산'은 켜고 끄는 단추(법인·개인은 머리의 보기를 따름) */
+$("entSeg").querySelector('[data-v="pending"]').addEventListener("click",()=>{ view.ent = view.ent==="pending" ? gEnt : "pending"; segSet("entSeg", view.ent==="pending"?"pending":"_"); render(); });
+/* 머리의 법인·개인 보기: 홈 지출 구성·거래 목록·분석(지출 묶음·항목별 평균)·예산(항목별 월 실적)에 한꺼번에 */
+let gEnt=(()=>{ try{ const v=localStorage.getItem("ldg_ent"); return ["all","corp","me"].includes(v)?v:"all"; }catch(_){ return "all"; } })();
+function setGEnt(v, quiet){ gEnt=v; try{ localStorage.setItem("ldg_ent",v); }catch(_){}
+  view.catEnt=v; if(view.ent!=="pending") view.ent=v; ogScope=v; avgEnt=v; mxEnt=v;
+  segSet("gEntSeg",v); segSet("catSeg",v); segSet("ogScope",v); segSet("avgSeg",v); segSet("mxSeg",v); segSet("entSeg", view.ent==="pending"?"pending":"_");
+  if(!quiet) render(); }
+$("gEntSeg").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>setGEnt(b.dataset.v)));
+setGEnt(gEnt, true);
 $("fMethod").onchange=e=>{ view.method=e.target.value; render(); };
 $("fWs").onchange=e=>{ view.ws=e.target.value; render(); };
 $("fCat").onchange=e=>{ view.cat=e.target.value; render(); };
@@ -4119,7 +4162,7 @@ $("fText").oninput=e=>{ view.text=e.target.value.trim(); render(); };
 $("fType").onchange=e=>{ view.type=e.target.value; render(); };
 $("fScope").onchange=e=>{ view.scope=e.target.value; render(); };
 document.querySelectorAll(".tot[data-tot]").forEach(el=>{ const go=()=>{ const k=el.dataset.tot;
-    if(k==="net"){ view.type=""; view.ent="all"; segSet("entSeg","all"); location.hash="#tx"; return; }
+    if(k==="net"){ view.type=""; if(view.ent==="pending") view.ent=gEnt; segSet("entSeg","_"); location.hash="#tx"; render(); return; }
     const lbl={in:"이 달 수입",out:"이 달 지출",corp:"이 달 법인 지출",me:"이 달 개인 지출"}[k];
     openDetail({k:"all", v:"*", t:k==="in"?"in":"out", ym:[curYM], ent:k==="corp"?"corp":k==="me"?"me":"all", lbl}); };
   el.onclick=go; el.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); go(); } }; });
@@ -4535,6 +4578,20 @@ let _mu=null;
 function methUse(fresh){ if(_mu && !fresh) return _mu; const c={}; const [y,m]=CUR_YM.split("-").map(Number);
   for(let i=0;i<6;i++){ let mm=m-i, yy=y; while(mm<1){mm+=12;yy--;} (monthTx(yy+"-"+pad(mm))||[]).forEach(t=>{ if(t.m) c[t.m]=(c[t.m]||0)+1; (t.parts||[]).forEach(p=>{ if(p&&p.m) c[p.m]=(c[p.m]||0)+1; }); }); }
   return _mu=c; }
+/* 거래 입력 '고급' 접기(2026-12-16): 외화·십2조·평균 제외·적립·프로젝트. 펼침 여부는 기기에 기억, 값이 들어 있으면 펼침 */
+const ADV_K="ldg_adv_open";
+function advActive(){ const a=[];
+  if($("iFxOn").checked) a.push("외화 "+($("iCur").value||""));
+  if(!$("t2Row").hidden && $("iT2").checked) a.push("십2조");
+  if(!$("spRow").hidden && $("iXavg").checked) a.push("평균에서 뺌");
+  if(!$("splitBox").hidden && ((+String($("iReb").value).replace(/[^0-9]/g,"")||0)>0 || $("partRows").children.length)) a.push("적립·나눠 냄");
+  if($("iWs").value && $("iWs").value!=="__new") a.push("프로젝트 "+(($("iWs").selectedOptions[0]||{}).textContent||""));
+  return a; }
+function advSync(){ const a=advActive(), on=!$("txForm").classList.contains("advOff"); $("advOn").textContent=a.length?"· "+a.join(" · "):""; $("advTgl").setAttribute("aria-expanded",on?"true":"false"); }
+function advSet(open){ $("txForm").classList.toggle("advOff",!open); advSync(); }
+function advInit(){ let pref=false; try{ pref=localStorage.getItem(ADV_K)==="1"; }catch(_){} advSet(pref || advActive().length>0); }
+$("advTgl").onclick=()=>{ const open=$("txForm").classList.contains("advOff"); advSet(open); try{ localStorage.setItem(ADV_K,open?"1":"0"); }catch(_){} };
+["iFxOn","iCur","iT2","iXavg","iReb","iWs"].forEach(id=>{ const e=$(id); if(e) e.addEventListener("change",advSync); });
 function openTx(ym, id, force){
   hideDupWarn();
   const t = ym&&id ? monthTx(ym).find(x=>x.id===id) : null;
@@ -4573,6 +4630,7 @@ function openTx(ym, id, force){
   $("settleNote").hidden=true;
   $("tbuBox").hidden = !(t && t.tbu);
   if(t && t.tbu){ $("tbD").value=t.d; $("tbDesc").value=""; $("tbAmt").value=""; $("tbCat").innerHTML=catOptsForCard(t.m, "", [TBU_CAT]); }
+  advInit(); setTimeout(advInit,0); /* 열고 나서 바로 채우는 값(프로젝트 등)도 반영 */
   openOv("txOv"); setTimeout(()=>$(t?"iDesc":"iAmt").focus(),30);
 }
 $("fab").onclick=()=>openTx(); $("openImport").onclick=()=>openImport(); $("openSettings").onclick=()=>openSettings();
