@@ -129,7 +129,8 @@
         const w = reg.installing; if (!w) return;
         w.addEventListener("statechange", () => { if (w.state === "installed" && navigator.serviceWorker.controller) show(); });
       });
-      $("updGo").onclick = () => { if (reg.waiting) reg.waiting.postMessage("skip"); else location.reload(); };
+      $("updGo").onclick = () => { const b = $("updGo"); b.disabled = true; b.textContent = "여는 중…"; /* 바꿔 끼우는 동안 멈춘 것처럼 보이지 않게 */
+        if (reg.waiting) reg.waiting.postMessage("skip"); else location.reload(); };
     }).catch(() => {});
     let reloaded = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => { if (reloaded) return; reloaded = true; location.reload(); });
