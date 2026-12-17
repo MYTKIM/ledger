@@ -552,6 +552,7 @@ table.grt{width:100%} table.grt tr[data-gc]{cursor:pointer} table.grt tr[data-gc
             <select id="fScope" aria-label="볼 기간"><option value="month">이 달</option><option value="quarter">이 분기</option><option value="year">올해</option><option value="all">전체 기간</option></select>
           </div>
         </div>
+        <div class="todo-row" id="pendBar" hidden style="margin:8px 0;border-color:var(--warn)"></div>
         <div class="weeks" id="wkBar" role="group" aria-label="주차로 보기"></div>
         <div id="ledgerWrap"></div>
       </section>
@@ -1947,6 +1948,9 @@ function render(){
   $("tIn").textContent=won(inc); $("tOut").textContent=won(corp+me); $("tCorp").textContent=won(corp); $("tMe").textContent=won(me);
   $("tNet").textContent=(inc-corp-me<0?"−":"")+won(Math.abs(inc-corp-me));
   const pend=allPending(); $("tPend").textContent=won(sumOf(pend));
+  { const pb=$("pendBar"), on=view.ent==="pending"; pb.hidden=!pend.length;  /* 거래 탭에도 홈 '할 일'처럼 법인 정산 대기를 보여 줌 */
+    if(pend.length){ pb.innerHTML=`<div><div>법인 정산 대기 <b>${pend.length}건 · ${won(sumOf(pend))}</b> <span style="color:var(--muted);font-size:13px">(전체 기간)</span></div><small>개인 돈으로 먼저 낸 법인 비용 — 법인통장에서 돌려받으면 정산하기</small></div><div class="r"><button type="button" class="btn small primary" id="pbSettle">정산하기</button><button type="button" class="btn small" id="pbView">${on?"모든 거래 보기":"정산 대기만 보기"}</button></div>`;
+      $("pbSettle").onclick=()=>$("settleBtn").click(); $("pbView").onclick=()=>$("entSeg").querySelector('[data-v="pending"]').click(); } }
   { const bm=budMonth(curYM); $("tBudBox").hidden=!bm.al;
     if(bm.al){ $("nBud").textContent=`${bm.n}개 항목`; $("tBud").innerHTML=`${won(bm.u)} <span style="font-size:13px;color:var(--muted);font-weight:400">/ ${won(bm.al)}</span>`; $("tBudBar").innerHTML=bBar(bm.u,bm.al);
       $("tBudSub").innerHTML=`남은 예산 ${sgn(bm.al-bm.u)}${bm.p?` · 나갈 예정 ${won(bm.p)}`:""} · <b class="${bm.al-bm.u-bm.p<0?"bad":""}">더 쓸 수 있는 돈 ${sgn(bm.al-bm.u-bm.p)}</b>${bm.over?` · <span class="bad">초과 ${bm.over}개</span>`:""}`; } }
