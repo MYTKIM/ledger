@@ -452,6 +452,13 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:13px;paddi
 .advtgl .advl{color:var(--muted);font-size:13px} .advtgl .advon{color:var(--corp);font-size:13px;font-weight:600}
 #txForm:not(.advOff) .advtgl .ar{display:inline-block;transform:rotate(90deg)}
 #catMsg.flash{outline:2px solid var(--warn);outline-offset:2px}
+.kpis.grk{grid-template-columns:repeat(4,minmax(0,1fr))} @media (max-width:900px){.kpis.grk{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.grpools{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.grpool{border:1px solid var(--line);border-radius:10px;padding:10px 12px} .grpool .grh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.grbar{height:10px;border-radius:6px;background:var(--sunk);overflow:hidden;margin-top:6px} .grbar i{display:block;height:100%;background:var(--corp)}
+table.grt{width:100%} table.grt tr[data-gc]{cursor:pointer} table.grt tr[data-gc]:hover{background:var(--sunk)} table.grt .ok{color:var(--good,#1E7350)} table.grt .warn{color:var(--warn)}
+.grflow{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:10px} .grstep{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.grdo{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px} .grdo input{width:auto;flex:1 1 120px} .grtx{font-size:13px;margin-top:4px}
 </style>
 
 <div class="wrap">
@@ -621,7 +628,8 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:13px;paddi
   </div>
 
   <div class="dash" id="budView" hidden>
-    <div class="dash-bar"><span class="seg" id="budMode" aria-label="예산 보기"><button type="button" data-v="month" aria-pressed="true">월·연 예산</button><button type="button" data-v="pj" aria-pressed="false">프로젝트·행사</button></span></div>
+    <div class="dash-bar"><span class="seg" id="budMode" aria-label="예산 보기"><button type="button" data-v="month" aria-pressed="true">월·연 예산</button><button type="button" data-v="pj" aria-pressed="false">프로젝트·행사</button><button type="button" data-v="grant" aria-pressed="false">내일배움</button></span></div>
+    <div id="budGrant" class="dash" style="margin-top:0" hidden><section class="panel" id="grPanel"><h3>국민내일배움카드 — 교육 지원 한도</h3><div id="grBody"></div></section></div>
     <div id="budPj" class="dash" style="margin-top:0" hidden>
       <div class="dash-bar"><p style="flex:1 1 260px">프로젝트·행사마다 승인예산 → 실제집행 → 확정예정 → 계획한도 → 예상총액 → 예상잔액을 봅니다. 카드의 ‘예정비용 관리’에서 예정 항목을 넣고 결제와 연결합니다.</p><div class="tools"><button class="btn" id="wsEdit">프로젝트·행사 관리</button></div></div>
       <div id="pjCards" style="display:grid;gap:16px"></div>
@@ -1047,6 +1055,23 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:13px;paddi
 </div>
 
 <!-- 백업 -->
+<div class="overlay" id="grOv" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="grTitle">
+    <h3><span id="grTitle">과목</span><button class="x" data-close aria-label="닫기">×</button></h3>
+    <div class="form" id="grForm">
+      <div class="f"><label for="gName">과목명</label><input id="gName" placeholder="예: 파이썬 데이터 분석 기초"></div>
+      <div class="f"><label for="gOrg">훈련기관 <small>(선택)</small></label><input id="gOrg" placeholder="예: ○○아카데미"></div>
+      <div class="row2"><div class="f"><label for="gFrom">수강 시작</label><input type="date" id="gFrom"></div><div class="f"><label for="gTo">수강 끝</label><input type="date" id="gTo"></div></div>
+      <div class="row2"><div class="f"><label for="gStatus">상태</label><select id="gStatus"><option>신청 예정</option><option>수강 중</option><option>수료</option><option>취소</option></select></div>
+        <div class="f"><label for="gPool">지원금을 쓰는 한도</label><select id="gPool"><option value="base">기본 한도</option><option value="kdt">K-디지털 기초역량</option><option value="extra">추가 한도</option></select></div></div>
+      <div class="row2"><div class="f"><label for="gTotal">총 수강료 (원)</label><input id="gTotal" inputmode="numeric" placeholder="0"></div><div class="f"><label for="gGrant">정부 지원금 (한도 차감, 원)</label><input id="gGrant" inputmode="numeric" placeholder="0"></div></div>
+      <div class="hint" id="gSelf"></div>
+      <div class="f"><label for="gMemo">메모 <small>(선택)</small></label><input id="gMemo"></div>
+      <div id="gFlow" class="grflow"></div>
+      <div class="actions"><button type="button" class="btn" id="gDel">과목 지우기</button><span style="flex:1"></span><button type="button" class="btn" data-close>닫기</button><button type="button" class="btn primary" id="gSave">저장</button></div>
+    </div>
+  </div>
+</div>
 <div class="overlay" id="pjOv" hidden>
   <div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="pjTitle">
     <h3><span id="pjTitle">프로젝트 예산</span><button class="x" data-close aria-label="닫기">×</button></h3>
@@ -1259,6 +1284,10 @@ let accRef = null;
 let budgets = {items:[]}; let budRef = null;
 /* 프로젝트 예정비용: 별도 문서 config/pjplans (다른 설정과 서로 덮어쓰지 않게). 거래 연결은 거래의 pe(plannedExpenseId)만 원본 */
 let pjp = {items:[]}, pjRef = null, pjPending = false, pjQ = Promise.resolve();
+/* 국민내일배움카드(2026-12-17): 별도 문서 config/grant. 지원금은 거래가 아니라 한도 장부에만, 본인부담금은 거래(법인 정산 이체 + 체크카드 결제)로.
+   거래 연결은 거래의 gc(과목 id)만 원본 — 이체(t:"move", cat 법인 정산)와 결제(t:"out", ent corp) */
+const GRANT_DEF={acct:"", method:"", corpAcct:"", cat:"", pools:{base:{limit:3000000,start:"2026-08-04",end:"2031-08-03"}, kdt:{limit:500000,first:""}, extra:{limit:2000000,state:"none",applied:"",approved:""}}, courses:[]};
+let grant=JSON.parse(JSON.stringify(GRANT_DEF)), grRef=null, grPending=false, grQ=Promise.resolve();
 const loaded = {months:false, bud:false, acc:false, cfg:false}; let budPending = false, schedRunning = false;
 let plans = {}; let plansRef = null;   // ym -> {out:{cat:amt}, inc:{cat:amt}}
 
@@ -1486,6 +1515,8 @@ async function boot(){
   plansRef.onSnapshot(snap=>{ const n={}; snap.docs.forEach(d=>{ const b=d.data(); if(b) n[d.id]={out:{...(b.out||{})},inc:{...(b.inc||{})}}; }); plans=n; render(); }, e=>showNotice("시트 계획을 읽지 못했습니다 ("+e.code+")."));
   pjRef = db.doc("config/pjplans");
   pjRef.onSnapshot(s=>{ if(s.exists && !pjPending){ const d=s.data(); pjp={items:(d.items||[]).map(x=>JSON.parse(JSON.stringify(x)))}; } render(); if($("pjOv") && !$("pjOv").hidden) renderPj(); }, e=>showNotice("예정비용을 읽지 못했습니다 ("+e.code+")."));
+  grRef = db.doc("config/grant");
+  grRef.onSnapshot(s=>{ if(s.exists && !grPending){ const d=s.data(); grant={...JSON.parse(JSON.stringify(GRANT_DEF)), ...JSON.parse(JSON.stringify(d))}; grant.pools={...JSON.parse(JSON.stringify(GRANT_DEF.pools)), ...(d.pools||{})}; } render(); }, e=>showNotice("내일배움 기록을 읽지 못했습니다 ("+e.code+")."));
   budRef = db.doc("config/budgets");
   budRef.onSnapshot(s=>{ if(s.exists && !budPending){ const d=s.data(); budgets={items:(d.items||[]).map(x=>JSON.parse(JSON.stringify(x)))}; } loaded.bud=true; render(); maybeRunSchedules(); }, e=>showNotice("예산을 읽지 못했습니다 ("+e.code+")."));
   accRef.onSnapshot(s=>{ if(s.exists){ const d=s.data(); accounts={buffer:d.buffer==null?3:d.buffer, list:(d.list||DEFAULT_ACCOUNTS.list).map(x=>({...x})), snaps:JSON.parse(JSON.stringify(d.snaps||{})), xfers:JSON.parse(JSON.stringify(d.xfers||[])), people:JSON.parse(JSON.stringify(d.people||[])), bills:JSON.parse(JSON.stringify(d.bills||[]))}; maybeRunSchedules(); } loaded.acc=true; render(); }, e=>showNotice("계좌 정보를 읽지 못했습니다 ("+e.code+")."));
@@ -1740,6 +1771,7 @@ function renderTodo(){ const sec=$("todoSec"); if(!sec) return; const today=toda
     rows.push({t:`${a.maturity<today?'<b class="warn">지난</b> ':""}${a.kind==="point"?"포인트":"상품권"} 유효기간 <b>${esc(a.name)}</b> · ${+a.maturity.slice(5,7)}/${+a.maturity.slice(8,10)}까지 · ${won(tr.bal)} 남음`, sub:"기한 전에 쓰거나, 이미 썼으면 잔액을 맞춰 주세요", b:"잔액 입력", f:()=>openBal(a.name)}); });
   { const D=dreamCalc(); if(D.owe>0){ const un=D.per.filter(p=>p.due>p.paid); rows.push({t:`<b class="warn">십일조</b> 낼 금액 <b>${won(D.owe)}</b>`, sub:un.map(p=>`${+p.k.slice(5)}월 순매출 ${won(p.sales)}의 10%`).join(" · "), b:"헌금 기록하기", f:()=>titheRecord(D.owe, un.map(p=>+p.k.slice(5)+"월").join("·"))}); } }
   { const V=vatLedger(), due=vatNextDue(today); if(V.left>0 && due<=ymdAdd(today,20)) rows.push({t:`부가세 신고·납부 기한 <b>${+due.slice(5,7)}/${+due.slice(8,10)}</b> · 남은 부가세 ${won(V.left)}`, sub:"매입세액 공제 등 실제 낼 금액은 세무사와 확인", b:"납부 기록", f:()=>vatPayOpen(), b2:"부가세 보기", f2:()=>{ location.hash="#accounts"; setTimeout(()=>{ const p=$("vatPanel"); if(p) p.scrollIntoView({behavior:"smooth"}); },150); }}); }
+  grantTodos(today).forEach(r=>rows.push(r));
   const dup=findDupIds().length, ids=new Set(allTx().map(t=>t.id)), broken=allTx().filter(t=>(t.settledBy&&!ids.has(t.settledBy))||(Array.isArray(t.settles)&&t.settles.some(i=>!ids.has(i)))).length;
   if(dup||broken) rows.push({t:`데이터 점검 필요 <b>${[dup?`ID 겹침 ${dup}묶음`:"", broken?`끊어진 정산 연결 ${broken}건`:""].filter(Boolean).join(" · ")}</b>`, sub:"", b:"점검 열기", f:()=>$("openCheck").click()});
   $("todoList").innerHTML=rows.map((r,i)=>`<div class="todo-row"><div><div>${r.t}</div>${r.sub?`<small>${r.sub}</small>`:""}</div><div class="r"><button type="button" class="btn small primary" data-td="${i}">${r.b}</button>${r.b2?`<button type="button" class="btn small" data-td2="${i}">${r.b2}</button>`:""}</div></div>`).join("");
@@ -1787,8 +1819,8 @@ $("updNow").onclick=async()=>{ const b=$("updNow"); b.disabled=true; b.textConte
     location.reload(); }catch(_){ location.reload(); } };
 function ymdAdd(d,n){ const x=new Date(d+"T00:00"); x.setDate(x.getDate()+n); return x.getFullYear()+"-"+pad(x.getMonth()+1)+"-"+pad(x.getDate()); }
 /* ---------- 예산 탭: 월·연 예산 | 프로젝트·행사 ---------- */
-let budMode=(()=>{ try{ return localStorage.getItem("budMode")||"month"; }catch(_){ return "month"; } })();
-function setBudMode(v){ budMode=v; try{ localStorage.setItem("budMode",v); }catch(_){} segSet("budMode",v); $("budMonth").hidden=v!=="month"; $("budPj").hidden=v!=="pj"; if(v==="pj") renderPjCards(); else renderBud(); setTimeout(buildJump,0); }
+let budMode=(()=>{ try{ const v=localStorage.getItem("budMode"); return ["month","pj","grant"].includes(v)?v:"month"; }catch(_){ return "month"; } })();
+function setBudMode(v){ budMode=v; try{ localStorage.setItem("budMode",v); }catch(_){} segSet("budMode",v); $("budMonth").hidden=v!=="month"; $("budPj").hidden=v!=="pj"; $("budGrant").hidden=v!=="grant"; if(v==="pj") renderPjCards(); else if(v==="grant") renderGrant(); else renderBud(); setTimeout(buildJump,0); }
 /* 다른 화면에서 '예산에서 관리' → 예산 탭 프로젝트 보기(프로젝트를 주면 그 예정비용 창까지) */
 function goPj(id){ setBudMode("pj"); if(location.hash!=="#budget") location.hash="#budget"; else route(); if(id) setTimeout(()=>openPj(id),50); }
 function renderPjCards(){ const box=$("pjCards"); if(!box) return; const today=todayISO();
@@ -1922,7 +1954,7 @@ function render(){
   renderTrend(); renderAcct(outs); renderCat(outs); renderInc(tx.filter(t=>t.t==="in")); const ltx=ledgerBase(tx); renderFilters(ltx); renderLedger(ltx);
   if(!$("dashView").hidden) renderDash();
   if(!$("accView").hidden) renderAcc();
-  if(!$("budView").hidden){ if(budMode==="pj") renderPjCards(); else renderBud(); }
+  if(!$("budView").hidden){ if(budMode==="pj") renderPjCards(); else if(budMode==="grant") renderGrant(); else renderBud(); }
   if(!reconBusy) scheduleRecon();
   if(dtl && !$("dtOv").hidden) renderDetail();
   if(!$("catOv").hidden) renderCats();
@@ -2656,6 +2688,118 @@ $("applyAdj").onclick=()=>{
 
 /* 예약 집행: 집행일이 지나면 거래 내역에 자동 기록 */
 let budQ=Promise.resolve();
+
+/* ---------- 국민내일배움카드 ---------- */
+function saveGrant(){
+  if(!grRef) return Promise.resolve();
+  grPending=true; const body=JSON.parse(JSON.stringify(grant));
+  grQ=grQ.catch(()=>{}).then(()=>grRef.set(body)).catch(e=>showNotice("내일배움 기록을 저장하지 못했습니다 ("+(e&&e.code||"오류")+").")).finally(()=>{ grPending=false; });
+  return grQ; }
+const GR_POOL={base:"기본 한도", kdt:"K-디지털 기초역량", extra:"추가 한도"};
+function grDefaults(){ /* 비어 있는 설정은 장부에서 알맞은 것을 찾아 채움(저장은 사용자가 바꿀 때) */
+  const g=grant, acc=g.acct || (accounts.list.find(a=>/신한/.test(a.name))||{}).name || "";
+  const meth=g.method || ((config.methods.filter(m=>kindOf(m)==="bank" && m.acct===acc).sort((a,b)=>(/내일|체크/.test(b.name)?1:0)-(/내일|체크/.test(a.name)?1:0))[0])||{}).code || "";
+  const cat=g.cat || (config.outCats||[]).find(c=>isCorpCat(c) && /내일배움/.test(c)) || (config.outCats||[]).find(c=>isCorpCat(c) && /복리후생/.test(c) && /자기개발|교육/.test(c)) || "";
+  return {acct:acc, method:meth, corpAcct:g.corpAcct||corpAcct(), cat}; }
+function kdtEnd(){ const f=grant.pools.kdt.first; if(!f) return ""; const x=new Date(f+"T00:00"); x.setFullYear(x.getFullYear()+1); x.setDate(x.getDate()-1); return x.getFullYear()+"-"+pad(x.getMonth()+1)+"-"+pad(x.getDate()); }
+function grLive(c){ return c.status!=="취소"; }
+function grUsed(pool){ return grant.courses.filter(c=>grLive(c) && (c.pool||"base")===pool).reduce((s,c)=>s+(+c.grant||0),0); }
+function grLimit(pool){ const P=grant.pools[pool]||{}; if(pool==="extra" && P.state!=="approved") return 0; return +P.limit||0; }
+function grTx(c){ const L=allTx().filter(t=>t.gc===c.id); return {xf:L.filter(t=>t.t==="move"), pay:L.filter(t=>t.t==="out")}; }
+function grSelf(c){ return Math.max(0,(+c.total||0)-(+c.grant||0)); }
+function grantTodos(today){ const rows=[]; if(!grant.courses.length && !grant.pools.kdt.first) return rows;
+  const go=()=>{ location.hash="#budget"; setTimeout(()=>setBudMode("grant"),0); };
+  const bLeft=grLimit("base")-grUsed("base"); if(grant.courses.length && bLeft<=0 && grant.pools.extra.state==="none") rows.push({t:`내일배움 <b>기본 한도를 다 썼습니다</b> — 추가 한도(+${won(grant.pools.extra.limit)}) 신청`, sub:"관할 고용센터(서울서부고용센터)에 증빙과 함께 신청", b:"내일배움 보기", f:go});
+  const ke=kdtEnd(), kl=grLimit("kdt")-grUsed("kdt"); if(ke && kl>0 && ke<=ymdAdd(today,30)) rows.push({t:`${ke<today?'<b class="warn">지난</b> ':""}K-디지털 기초역량 한도 <b>${+ke.slice(5,7)}/${+ke.slice(8,10)}까지</b> · ${won(kl)} 남음`, sub:"첫 K-디지털 수강일로부터 1년", b:"내일배움 보기", f:go});
+  grant.courses.filter(c=>grLive(c) && grSelf(c)>0).forEach(c=>{ const T=grTx(c), xf=T.xf.reduce((s,t)=>s+(+t.amt||0),0), pd=T.pay.reduce((s,t)=>s+(+t.amt||0),0), need=grSelf(c);
+    if(xf<need || pd<need) rows.push({t:`내일배움 <b>${esc(c.name)}</b> · 본인부담 ${won(need)} — ${xf<need?"법인 이체":""}${xf<need&&pd<need?" · ":""}${pd<need?"카드 결제":""} 기록 전`, sub:"이체해 두고 수강 신청 때 내일배움카드로 결제", b:"과목 열기", f:()=>{ go(); setTimeout(()=>openGrCourse(c.id),50); }}); });
+  return rows; }
+function grBar(used,limit){ const p=limit?Math.min(100,Math.round(used/limit*100)):0; return `<div class="grbar" role="img" aria-label="${p}% 사용"><i style="width:${p}%"></i></div>`; }
+function renderGrant(){ const box=$("grBody"); if(!box) return; const D=grDefaults(), today=todayISO(), P=grant.pools;
+  const days=Math.round((new Date(P.base.end+"T00:00")-new Date(today+"T00:00"))/864e5);
+  const pool=(k,extra)=>{ const lim=+P[k].limit||0, used=grUsed(k), act=grLimit(k); return `<div class="grpool"><div class="grh"><b>${GR_POOL[k]}</b> <span class="num">${won(used)} / ${won(lim)}</span></div>${grBar(used,lim)}<div class="hint" style="margin:4px 0 0">${act||k!=="extra"?`남은 한도 <b class="num">${won(Math.max(0,(k==="extra"?act:lim)-used))}</b>`:"승인 전 — 쓸 수 없음"}${extra||""}</div></div>`; };
+  const acctOpts=(sel,flt)=>accounts.list.filter(flt||(()=>true)).map(a=>`<option${a.name===sel?" selected":""}>${esc(a.name)}</option>`).join("");
+  const C=grant.courses.slice().sort((a,b)=>(b.from||"").localeCompare(a.from||""));
+  const live=grant.courses.filter(grLive), tot=live.reduce((s,c)=>s+(+c.total||0),0), gsum=live.reduce((s,c)=>s+(+c.grant||0),0), self=live.reduce((s,c)=>s+grSelf(c),0);
+  const paid=live.reduce((s,c)=>s+grTx(c).pay.reduce((a,t)=>a+(+t.amt||0),0),0), xfer=live.reduce((s,c)=>s+grTx(c).xf.reduce((a,t)=>a+(+t.amt||0),0),0);
+  box.innerHTML=`
+  <div class="grpools">
+    ${pool("base",` · 기간 ${esc(P.base.start)} ~ ${esc(P.base.end)} <b>${days>=0?`(D-${days})`:"(끝남)"}</b>`)}
+    ${pool("kdt",` · <label>첫 K-디지털 수강일 <input type="date" id="grKdtFirst" value="${esc(P.kdt.first||"")}" style="width:auto"></label>${kdtEnd()?` → <b>${esc(kdtEnd())}</b>까지`:""}`)}
+    ${pool("extra",` · <label>상태 <select id="grExtra" style="width:auto">${[["none","신청 전"],["applied","신청함"],["approved","승인"]].map(([v,l])=>`<option value="${v}"${P.extra.state===v?" selected":""}>${l}</option>`).join("")}</select></label> <span style="font-size:12px">(기본 한도를 다 쓴 뒤 고용센터에 신청)</span>`)}
+  </div>
+  <div class="kpis grk" style="margin:12px 0">
+    <div class="kpi"><div class="k">과목</div><div class="v num">${live.length}개</div><div class="s">취소 제외</div></div>
+    <div class="kpi"><div class="k">총 수강료</div><div class="v num">${won(tot)}</div></div>
+    <div class="kpi"><div class="k">정부 지원금</div><div class="v num">${won(gsum)}</div><div class="s basis">한도 차감 · 통장에 안 들어옴</div></div>
+    <div class="kpi"><div class="k">본인부담금 (법인 부담)</div><div class="v num">${won(self)}</div><div class="s basis">이체 ${won(xfer)} · 결제 ${won(paid)}</div></div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b style="flex:1">과목</b><button type="button" class="btn primary" id="grAdd">＋ 과목 추가</button></div>
+  ${C.length?`<div class="tblwrap"><table class="grt"><thead><tr><th>기간</th><th>과목 · 기관</th><th>상태</th><th class="r">총 수강료</th><th class="r">지원금</th><th class="r">본인부담</th><th>이체</th><th>결제</th></tr></thead><tbody>${C.map(c=>{ const T=grTx(c), need=grSelf(c), xf=T.xf.reduce((s,t)=>s+(+t.amt||0),0), pd=T.pay.reduce((s,t)=>s+(+t.amt||0),0);
+    const chip=(v,lbl)=>!grLive(c)||!need?`<span class="hint">—</span>`:v>=need?`<span class="ok">✓ ${lbl}</span>`:`<span class="warn">${v?won(v)+" / ":""}기록 전</span>`;
+    return `<tr data-gc="${esc(c.id)}" tabindex="0"><td class="num">${esc((c.from||"").slice(2).replace(/-/g,"."))}${c.to?"~"+esc(c.to.slice(5).replace("-",".")):""}</td><td><b>${esc(c.name||"(이름 없음)")}</b>${c.org?`<br><small>${esc(c.org)}</small>`:""}</td><td>${esc(c.status||"")}</td><td class="r num">${won(+c.total||0)}</td><td class="r num">${won(+c.grant||0)}<br><small>${GR_POOL[c.pool||"base"]}</small></td><td class="r num">${won(need)}</td><td>${chip(xf,"이체")}</td><td>${chip(pd,"결제")}</td></tr>`; }).join("")}</tbody></table></div>`:`<p class="hint">아직 과목이 없습니다. ‘＋ 과목 추가’로 넣으세요. 줄을 누르면 고치고, 그 안에서 법인 이체·카드 결제를 기록합니다.</p>`}
+  <details class="grset" style="margin-top:12px"${D.acct&&D.method&&D.cat?"":" open"}><summary>연결 설정 — 통장 · 카드 · 비용 계정</summary>
+    <div class="row2" style="margin-top:8px">
+      <label class="f">내일배움카드 연결 통장<select id="grAcct"><option value="">고르기</option>${acctOpts(D.acct,a=>!isGiftK(a.kind))}</select></label>
+      <label class="f">내일배움카드(결제수단)<select id="grMeth"><option value="">고르기</option>${config.methods.filter(m=>kindOf(m)==="bank").map(m=>`<option value="${esc(m.code)}"${m.code===D.method?" selected":""}>${esc(m.name)} → ${esc(m.acct||"")}</option>`).join("")}</select></label>
+      <label class="f">이체해 주는 법인 통장<select id="grCorp">${acctOpts(D.corpAcct,a=>a.kind==="corp")||`<option>${esc(D.corpAcct)}</option>`}</select></label>
+      <label class="f">비용 계정 (법인 복리후생)<select id="grCat"><option value="">고르기</option>${(config.outCats||[]).filter(isCorpCat).map(c=>`<option${c===D.cat?" selected":""}>${esc(c)}</option>`).join("")}</select></label>
+    </div>
+    ${D.cat?"":`<p class="hint">맞는 계정이 없으면 <button type="button" class="btn small" id="grMkCat">‘지발연-복리후생-자기개발(내일배움)’ 계정 만들기</button></p>`}
+    ${D.method?"":`<p class="hint">내일배움카드가 결제수단에 없으면 설정 › 결제수단에서 종류 ‘계좌이체·체크카드’, 연결 계좌 ‘${esc(D.acct||"신한 통장")}’으로 추가하세요.</p>`}
+  </details>`;
+  const setK=(id,k)=>{ const e=$(id); if(e) e.onchange=()=>{ grant[k]=e.value; saveGrant(); renderGrant(); }; };
+  setK("grAcct","acct"); setK("grMeth","method"); setK("grCorp","corpAcct"); setK("grCat","cat");
+  $("grKdtFirst").onchange=e=>{ grant.pools.kdt.first=e.target.value; saveGrant(); renderGrant(); renderTodo(); };
+  $("grExtra").onchange=e=>{ const v=e.target.value, X=grant.pools.extra; X.state=v; if(v==="applied"&&!X.applied) X.applied=todayISO(); if(v==="approved"&&!X.approved) X.approved=todayISO(); saveGrant(); renderGrant(); renderTodo(); };
+  $("grAdd").onclick=()=>openGrCourse(null);
+  if($("grMkCat")) $("grMkCat").onclick=async()=>{ const nv="지발연-복리후생-자기개발(내일배움)"; if(!config.outCats.includes(nv)){ config.outCats=config.outCats.concat([nv]).sort(catOrderSort("out")); await saveConfig(); } grant.cat=nv; saveGrant(); renderGrant(); };
+  box.querySelectorAll("tr[data-gc]").forEach(r=>{ r.onclick=()=>openGrCourse(r.dataset.gc); r.onkeydown=e=>{ if(e.key==="Enter") openGrCourse(r.dataset.gc); }; });
+}
+let grEdit=null;
+function grNum(id){ return +String($(id).value).replace(/[^\d]/g,"")||0; }
+function grSelfNote(){ const t=grNum("gTotal"), g=grNum("gGrant"), pool=$("gPool").value, left=grLimit(pool)-grUsed(pool)+(grEdit&&grEdit.pool===pool&&grLive(grEdit)?(+grEdit.grant||0):0);
+  $("gSelf").innerHTML=`본인부담금 <b class="num">${won(Math.max(0,t-g))}</b> — 법인 통장에서 내일배움카드 통장으로 이체한 뒤 카드로 결제${g>left?` · <b class="warn">${GR_POOL[pool]} 남은 한도 ${won(Math.max(0,left))}보다 많습니다</b>`:""}`; }
+function openGrCourse(id){ grEdit=id?grant.courses.find(c=>c.id===id):null; const c=grEdit||{status:"신청 예정",pool:"base"};
+  $("grTitle").textContent=grEdit?"과목 고치기":"과목 추가"; $("gName").value=c.name||""; $("gOrg").value=c.org||""; $("gFrom").value=c.from||todayISO(); $("gTo").value=c.to||""; $("gStatus").value=c.status||"신청 예정"; $("gPool").value=c.pool||"base";
+  $("gTotal").value=c.total?(+c.total).toLocaleString("ko-KR"):""; $("gGrant").value=c.grant?(+c.grant).toLocaleString("ko-KR"):""; $("gMemo").value=c.memo||""; $("gDel").hidden=!grEdit;
+  grSelfNote(); renderGrFlow(); openOv("grOv"); setTimeout(()=>$(grEdit?"gTotal":"gName").focus(),30); }
+["gTotal","gGrant"].forEach(id=>$(id).addEventListener("input",e=>{ fmtLive(e.target,e.target.value.replace(/[^\d]/g,"")); grSelfNote(); }));
+$("gPool").addEventListener("change",grSelfNote);
+function grCollect(){ return {name:$("gName").value.trim(), org:$("gOrg").value.trim(), from:$("gFrom").value, to:$("gTo").value, status:$("gStatus").value, pool:$("gPool").value, total:grNum("gTotal"), grant:grNum("gGrant"), memo:$("gMemo").value.trim()}; }
+async function grSaveCourse(keepOpen){ const v=grCollect(); if(!v.name){ $("gName").focus(); return null; }
+  if(grEdit) Object.assign(grEdit,v); else { grEdit={id:"gc"+uid(), ...v}; grant.courses.push(grEdit); }
+  if(v.pool==="kdt" && !grant.pools.kdt.first && v.from) grant.pools.kdt.first=v.from; /* 첫 K-디지털 수강일 = 1년 유효 시작 */
+  await saveGrant(); render(); if(!keepOpen) closeOv("grOv"); else { $("grTitle").textContent="과목 고치기"; $("gDel").hidden=false; renderGrFlow(); } return grEdit; }
+$("gSave").onclick=()=>grSaveCourse(false);
+$("gDel").onclick=async()=>{ if(!grEdit) return; const T=grTx(grEdit); if(T.xf.length||T.pay.length){ showNotice("이 과목에 연결된 이체·결제 기록이 있어 지울 수 없습니다. 상태를 ‘취소’로 바꾸거나 거래부터 지워 주세요."); return; }
+  grant.courses=grant.courses.filter(c=>c!==grEdit); grEdit=null; await saveGrant(); closeOv("grOv"); render(); };
+/* 과목 창 아래: 본인부담금 흐름(① 법인 이체 ② 카드 결제)을 그 자리에서 기록 */
+function renderGrFlow(){ const box=$("gFlow"); const c=grEdit; const D=grDefaults();
+  if(!c){ box.innerHTML=`<p class="hint">과목을 저장하면 여기서 ① 법인 이체 ② 내일배움카드 결제를 기록합니다.</p>`; return; }
+  const need=grSelf(c), T=grTx(c), xf=T.xf.reduce((s,t)=>s+(+t.amt||0),0), pd=T.pay.reduce((s,t)=>s+(+t.amt||0),0);
+  const line=(L)=>L.map(t=>`<div class="grtx"><span class="num">${esc(t.d)}</span> ${esc(t.desc||"")} <b class="num">${won(+t.amt||0)}</b> <button type="button" class="btn small" data-gopen="${esc(t.id)}" data-gym="${esc(t.d.slice(0,7))}">열기</button></div>`).join("");
+  const miss=[!D.acct&&"연결 통장",!D.method&&"내일배움카드 결제수단",!D.cat&&"비용 계정"].filter(Boolean);
+  box.innerHTML=`<div class="grstep"><b>① 법인 → ${esc(D.acct||"카드 연결 통장")} 이체</b> <span class="hint">${xf>=need&&need?"✓ 끝":`필요 ${won(Math.max(0,need-xf))}`}</span>${line(T.xf)}
+      ${need>xf?`<div class="grdo"><input type="date" id="gXfD" value="${todayISO()}"><input id="gXfA" inputmode="numeric" value="${(need-xf).toLocaleString("ko-KR")}"><button type="button" class="btn small primary" id="gXfGo"${miss.length?" disabled":""}>이체 기록</button></div>`:""}</div>
+    <div class="grstep"><b>② 내일배움카드 결제</b> <span class="hint">${pd>=need&&need?"✓ 끝":`필요 ${won(Math.max(0,need-pd))}`}</span>${line(T.pay)}
+      ${need>pd?`<div class="grdo"><input type="date" id="gPyD" value="${todayISO()}"><input id="gPyA" inputmode="numeric" value="${(need-pd).toLocaleString("ko-KR")}"><button type="button" class="btn small primary" id="gPyGo"${miss.length?" disabled":""}>결제 기록</button></div>`:""}</div>
+    ${miss.length?`<p class="hint warn">먼저 내일배움 화면 아래 ‘연결 설정’에서 ${miss.join(" · ")}을(를) 정해 주세요.</p>`:`<p class="hint">결제는 법인 비용(${esc(D.cat)})으로, 이체는 ‘법인 정산’으로 기록되어 서로 짝지어집니다. 정부 지원금은 거래로 남기지 않고 한도에서만 뺍니다.</p>`}`;
+  box.querySelectorAll("[data-gopen]").forEach(b=>b.onclick=()=>{ closeOv("grOv"); openTx(b.dataset.gym,b.dataset.gopen,true); });
+  ["gXfA","gPyA"].forEach(id=>{ const e=$(id); if(e) e.addEventListener("input",()=>fmtLive(e,e.value.replace(/[^\d]/g,""))); });
+  if($("gXfGo")) $("gXfGo").onclick=()=>grRecord("xf"); if($("gPyGo")) $("gPyGo").onclick=()=>grRecord("pay"); }
+async function grRecord(kind){ const c=await grSaveCourse(true); if(!c) return; const D=grDefaults();
+  const d=$(kind==="xf"?"gXfD":"gPyD").value||todayISO(), amt=grNum(kind==="xf"?"gXfA":"gPyA"); if(!amt) return;
+  beginUndo(); const ym=d.slice(0,7), touched=new Set([ym]), T=grTx(c), now=Date.now();
+  if(kind==="xf"){ const id=uid(); const unpaid=T.pay.filter(t=>t.st!=="done");
+    months[ym]=monthTx(ym).concat([{id, d, t:"move", amt, desc:`내일배움 본인부담 이체 — ${c.name}`, cat:"법인 정산", m:"", from:D.corpAcct, to:D.acct, ent:"me", src:"manual", gc:c.id, settles:unpaid.map(t=>t.id), ts:now}]);
+    unpaid.forEach(t=>{ const k=t.d.slice(0,7); months[k]=monthTx(k).map(x=>x.id===t.id?{...x,st:"done",settledOn:d,settledBy:id,u:now}:x); touched.add(k); });
+  } else { const xf=T.xf[T.xf.length-1]; const id=uid();
+    const tx={id, d, t:"out", amt, desc:`내일배움 수강 — ${c.name}`, cat:D.cat, m:D.method, ent:"corp", gc:c.id, ts:now};
+    if(xf){ tx.st="done"; tx.settledOn=xf.d; tx.settledBy=xf.id; const k=xf.d.slice(0,7); months[k]=monthTx(k).map(x=>x.id===xf.id?{...x,settles:[...new Set((x.settles||[]).concat(id))],u:now}:x); touched.add(k); }
+    months[ym]=monthTx(ym).concat([tx]); }
+  render(); renderGrFlow(); await saveMonths(touched); showUndo(kind==="xf"?"법인 이체를 기록했습니다.":"내일배움카드 결제를 기록했습니다."); }
+
 function savePj(){
   if(!pjRef) return Promise.resolve();
   pjPending=true; const body=JSON.parse(JSON.stringify(pjp));
