@@ -1582,7 +1582,7 @@ function relinkSettles(){
   if(touched.size) saveMonths(touched).catch(()=>{});
   return n;
 }
-/* 점검 화면: ① 바로잡은 ID ② 중복 의심(같은 날·금액·적요) ③ 끊어진 정산 연결 */
+/* 점검 화면: ① 바로잡은 ID ② 중복 의심(같은 날·금액·적요) ③ 끊어진 정산 연결 ④ 짝 잃은 잔액 맞춤 */
 let ckSel=new Set();
 function renderCheck(){
   const all=[]; Object.keys(months).forEach(k=>monthTx(k).forEach(t=>all.push({...t, _ym:k})));
@@ -1592,6 +1592,7 @@ function renderCheck(){
   const sus={}; all.filter(t=>!isRecon(t) && t.t!=="move").forEach(t=>{ const k=[t.d,t.t,+t.amt,(t.desc||"").trim()].join("|"); (sus[k]=sus[k]||[]).push(t); });
   const susL=Object.values(sus).filter(l=>l.length>1).sort((a,b)=>b[0].d.localeCompare(a[0].d));
   const broken=all.filter(t=>(t.settledBy && !byId.has(t.settledBy)) || (Array.isArray(t.settles) && t.settles.some(i=>!byId.has(i))));
+  const orphIds=new Set(orphanRecons().map(t=>t.id)), orph=all.filter(t=>orphIds.has(t.id));
   const row=t=>`<button type="button" class="row" data-ym="${esc(t._ym)}" data-id="${esc(t.id)}"><div class="d num"><b style="font-size:13px">${+t.d.slice(5,7)}/${+t.d.slice(8,10)}</b>${t.d.slice(2,4)}년</div><div class="t">${esc(t.desc||"(적요 없음)")}<div class="meta">${t.ent==="corp"?'<span class="chip corp">법인</span>':'<span class="chip me">개인</span>'} ${esc(t.cat||"")} · ${esc(t.m?((methodOf(t.m)||{}).name||t.m):"결제수단 미지정")}${t.was?` · <span class="tag">ID 바로잡음</span>`:""}</div></div><div class="amt num">${won(t.amt)}</div></button>`;
   let h=`<h4 style="margin:4px 0">① 같은 ID를 가진 거래</h4>`;
   h+= dupId.length ? `<p class="hint warn">아직 ${dupId.length}묶음이 남아 있습니다. <button type="button" class="btn small" id="ckFix">지금 바로잡기</button></p>` : `<p class="hint">지금은 없습니다.${log?` 마지막으로 바로잡은 때: ${esc(new Date(log.at).toLocaleString("ko-KR"))} · ${log.items.length}묶음 (내용이 다른 거래 ${log.renamed}건에 새 ID, 완전히 같은 중복 ${log.merged}건은 하나로)`:""}</p>`;
@@ -1603,6 +1604,8 @@ function renderCheck(){
   } else h+=`<p class="hint">없습니다.</p>`;
   h+=`<h4 style="margin:14px 0 4px">③ 끊어진 정산 연결 ${broken.length}건</h4>`;
   h+= broken.length ? `<p class="hint" style="margin:0 0 6px">정산 이체와 원래 거래의 연결이 끊긴 기록입니다. 거래 내용이 맞으면 <button type="button" class="btn small primary" id="ckRelink">연결 정리하기</button> — 서로 가리키는 짝을 찾아 다시 잇고, 없어진 거래를 가리키는 표시만 지웁니다(금액·정산 상태는 그대로).</p><div class="ledger">${broken.map(row).join("")}</div>` : `<p class="hint">없습니다.</p>`;
+  h+=`<h4 style="margin:14px 0 4px">④ 짝 잃은 잔액 맞춤 ${orph.length}건</h4>`;
+  h+= orph.length ? `<p class="hint" style="margin:0 0 6px">이 잔액 맞춤을 만든 잔액 기록이 없어졌습니다. 다음 잔액 맞춤이 같은 차이를 이미 잡고 있어 두 번 빠진 상태일 수 있습니다. 직접 고친 기록이라 자동으로 지우지 않았습니다 — 열어서 확인하고 지우세요.</p><div class="ledger">${orph.map(row).join("")}</div>` : `<p class="hint">없습니다.</p>`;
   const sh=$("ckOv").querySelector(".sheet"), st=sh?sh.scrollTop:0; $("ckBody").innerHTML=h; if(sh) sh.scrollTop=st;
   $("ckBody").querySelectorAll(".row[data-id]").forEach(b=>b.onclick=()=>openTx(b.dataset.ym, b.dataset.id)); /* 점검 화면은 그대로 두고 그 위에 기록 창을 엶 */
   const fx=$("ckFix"); if(fx) fx.onclick=async()=>{ fx.disabled=true; await fixDupIds(); renderCheck(); };
@@ -1785,7 +1788,8 @@ function renderTodo(){ const sec=$("todoSec"); if(!sec) return; const today=toda
   { const V=vatLedger(), due=vatNextDue(today); if(V.left>0 && due<=ymdAdd(today,20)) rows.push({t:`부가세 신고·납부 기한 <b>${+due.slice(5,7)}/${+due.slice(8,10)}</b> · 남은 부가세 ${won(V.left)}`, sub:"매입세액 공제 등 실제 낼 금액은 세무사와 확인", b:"납부 기록", f:()=>vatPayOpen(), b2:"부가세 보기", f2:()=>{ location.hash="#accounts"; setTimeout(()=>{ const p=$("vatPanel"); if(p) p.scrollIntoView({behavior:"smooth"}); },150); }}); }
   grantTodos(today).forEach(r=>rows.push(r));
   const dup=findDupIds().length, ids=new Set(allTx().map(t=>t.id)), broken=allTx().filter(t=>(t.settledBy&&!ids.has(t.settledBy))||(Array.isArray(t.settles)&&t.settles.some(i=>!ids.has(i)))).length;
-  if(dup||broken) rows.push({t:`데이터 점검 필요 <b>${[dup?`ID 겹침 ${dup}묶음`:"", broken?`끊어진 정산 연결 ${broken}건`:""].filter(Boolean).join(" · ")}</b>`, sub:"", b:"점검 열기", f:()=>$("openCheck").click()});
+  const orph=orphanRecons().length;
+  if(dup||broken||orph) rows.push({t:`데이터 점검 필요 <b>${[dup?`ID 겹침 ${dup}묶음`:"", broken?`끊어진 정산 연결 ${broken}건`:"", orph?`짝 잃은 잔액 맞춤 ${orph}건`:""].filter(Boolean).join(" · ")}</b>`, sub:"", b:"점검 열기", f:()=>$("openCheck").click()});
   $("todoList").innerHTML=rows.map((r,i)=>`<div class="todo-row"><div><div>${r.t}</div>${r.sub?`<small>${r.sub}</small>`:""}</div><div class="r"><button type="button" class="btn small primary" data-td="${i}">${r.b}</button>${r.b2?`<button type="button" class="btn small" data-td2="${i}">${r.b2}</button>`:""}</div></div>`).join("");
   $("todoList").querySelectorAll("[data-td]").forEach(b=>b.onclick=()=>rows[+b.dataset.td].f()); $("todoList").querySelectorAll("[data-td2]").forEach(b=>b.onclick=()=>rows[+b.dataset.td2].f2());
   const n=rows.length+($("dueBar").hidden?0:1)+($("tbuBar").hidden?0:1);
@@ -3478,6 +3482,9 @@ function isRecon(t){ return t.src==="recon"; }
 const RC_KEYS=["id","d","t","amt","cat","desc","m","ac","ent","src","snapTs","ts","u"];
 function rcClean(x){ const o={}; RC_KEYS.forEach(k=>{ if(x[k]!==undefined) o[k]=x[k]; }); return o; }
 function reconOf(acct, s){ return allTx().find(t=>isRecon(t) && t.ac===acct && (t.snapTs ? t.snapTs===s.ts : t.d===s.d)) || null; }
+/* 짝 잃은 잔액 맞춤(2026-12-18): 그 잔액 기록이 지워졌거나(복구·삭제) 첫 잔액이 된 맞춤. 그대로 두면 다음 잔액 맞춤과 같은 차이를 두 번 뺌.
+   손대지 않은 것은 reconcileAll이 지우고, 직접 고친(lock) 것은 점검 ④·할 일로 알림 */
+function orphanRecons(){ return allTx().filter(t=>{ if(!isRecon(t) || !t.ac || !accounts.snaps[t.ac]) return false; const ss=snapsOf(t.ac); return ss.findIndex(s=>t.snapTs ? s.ts===t.snapTs : s.d===t.d) < 1; }); }
 function snapGap(acct, prev, s){
   let net=0; allTx().forEach(t=>{ if(isRecon(t) && t.ac===acct) return; effects(t).forEach(e=>{ if(e.acct===acct && afterSnap(e,t,prev) && !afterSnap(e,t,s)) net+=e.v; }); });
   return Math.round(s.bal - (prev.bal + net));
@@ -3503,6 +3510,7 @@ async function reconcileAll(){
         const k=s.d.slice(0,7); months[k]=monthTx(k).concat([want]); touched.add(k);
       }
     });
+    orphanRecons().filter(t=>!t.lock).forEach(t=>{ const k=t.d.slice(0,7); months[k]=monthTx(k).filter(x=>x.id!==t.id); touched.add(k); });
     if(touched.size){ render(); await saveMonths(touched); }
   } finally { reconBusy=false; }
 }
