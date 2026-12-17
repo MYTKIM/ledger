@@ -491,6 +491,7 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:13px;paddi
 .advtgl:hover{background:var(--sunk)} .advtgl:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .advtgl .advl{color:var(--muted);font-size:13px} .advtgl .advon{color:var(--corp);font-size:13px;font-weight:600}
 #txForm:not(.advOff) .advtgl .ar{display:inline-block;transform:rotate(90deg)}
+#catMsg.flash{outline:2px solid var(--warn);outline-offset:2px}
 </style>
 
 </head>
@@ -3782,7 +3783,7 @@ function defStarBtn(c){ const side=catSide("out",c), on=defCatFor(side)===c;
   return `<button type="button" class="btn small${on?" on":""}" data-act="defcat" data-arg="${esc(c)}" title="${on?`새 기록에서 ${side==="corp"?"법인":"개인"}을 고르면 처음 선택되는 계정입니다`:`새 기록에서 ${side==="corp"?"법인":"개인"}을 고를 때 이 계정이 먼저 선택되게 합니다`}">${on?"★ 기본":"☆ 기본으로"}</button>`; }
 function catAction(act, arg, el){
   if(act==="whyauto"){ const a=(config.catAuto||{})[catType+"|"+arg]||"", R=catRefs(catType,arg), nm=esc(catSegs(arg).slice(-1)[0]||arg);
-    catMsg(`<b>‘${nm}’이(가) 다시 생긴 이유</b>${a?` — ${esc(a)}`:""}<br>${R.length?`지금 이 이름을 쓰는 곳: ${R.join(" · ")}. 이것을 다른 계정으로 바꾼 뒤 삭제하면 다시 생기지 않습니다.`:`지금은 이 이름을 쓰는 곳이 없습니다. <b>삭제</b>하면 다시 생기지 않습니다.`}`); return; }
+    catMsg(`<b>‘${nm}’이(가) 다시 생긴 이유</b>${a?` — ${esc(a)}`:""}<br>${R.length?`지금 이 이름을 쓰는 곳: ${R.join(" · ")}. 이것을 다른 계정으로 바꾼 뒤 삭제하면 다시 생기지 않습니다.`:`지금은 이 이름을 쓰는 곳이 없습니다. <b>삭제</b>하면 다시 생기지 않습니다.`}`); $("catMsg").scrollIntoView({behavior:"smooth",block:"center"}); $("catMsg").classList.add("flash"); setTimeout(()=>$("catMsg").classList.remove("flash"),1600); return; }
   if(act==="defcat"){ const side=catSide("out",arg); if(defCatFor(side)===arg) return; config.defCat={...(config.defCat||{}), [side]:arg}; renderCats(); saveConfig();
     catMsg(`새 기록에서 <b>${side==="corp"?"법인":"개인"}</b>을 고르면 ‘${esc(arg)}’ 계정이 먼저 선택됩니다.`); return; }
   const type=catType, use=catUse(type);
