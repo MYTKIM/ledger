@@ -193,6 +193,7 @@ header.top .month .gent{margin-left:12px;flex:none} header.top .month .gent butt
 
 .welcome{border:1px dashed var(--muted);border-radius:10px;padding:22px;background:var(--surface)}
 .welcome h3{margin:0 0 6px;font-size:16px}
+html{scrollbar-gutter:stable} /* 내용 길이에 따라 세로 스크롤바가 생기고 없어지며 화면 전체가 옆으로 움직이던 것 막음 */
 .welcome p{margin:0 0 14px;color:var(--muted);max-width:60ch}
 
 .jump{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none;margin:0 0 14px;padding:2px 0}
@@ -203,6 +204,10 @@ header.top .month .gent{margin-left:12px;flex:none} header.top .month .gent butt
 .jump button.jg{font-weight:600} .jump button.jg small{font-weight:400;color:var(--muted);font-size:12px} .jump button.jg .ar{font-size:11px;color:var(--muted)}
 .jump button.jg[aria-expanded="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)} .jump button.jg[aria-expanded="true"] small,.jump button.jg[aria-expanded="true"] .ar{color:var(--paper)}
 .jump.jsub{margin-top:-8px} .jump.jsub button{padding:4px 10px}
+.jump.empty{visibility:hidden;min-height:36px} /* 바로 가기가 없어도 줄 자리를 남겨 같은 탭 안에서 아래 내용이 들썩이지 않게 */
+.txbar{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;margin:8px 0} .txbar:not(:has(#pendBar:not([hidden]))):not(:has(#custSlot button)){display:none}
+.txbar #pendBar{flex:1 1 380px;border-color:var(--warn)} #custSlot:empty{display:none} #custSlot{display:flex}
+#custSlot .cust{border:1px dashed var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:8px 12px;font-size:13px;cursor:pointer;white-space:nowrap;margin-left:auto} #custSlot .cust:hover{background:var(--sunk)} #custSlot .cust[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-style:solid}
 .jump .cust{margin-left:auto;border-style:dashed} .jump .cust[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-style:solid}
 .undo{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 76px);z-index:60;background:var(--ink);color:var(--paper);border-radius:10px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:calc(100vw - 32px);font-size:14px}
 .undo button{border:0;background:none;color:var(--paper);font-weight:700;cursor:pointer;text-decoration:underline;font-size:14px} .undo #undoX{text-decoration:none;opacity:.7;font-size:16px}
@@ -552,7 +557,7 @@ table.grt{width:100%} table.grt tr[data-gc]{cursor:pointer} table.grt tr[data-gc
             <select id="fScope" aria-label="볼 기간"><option value="month">이 달</option><option value="quarter">이 분기</option><option value="year">올해</option><option value="all">전체 기간</option></select>
           </div>
         </div>
-        <div class="todo-row" id="pendBar" hidden style="margin:8px 0;border-color:var(--warn)"></div>
+        <div class="txbar" id="txBar"><div class="todo-row" id="pendBar" hidden></div><span id="custSlot"></span></div>
         <div class="weeks" id="wkBar" role="group" aria-label="주차로 보기"></div>
         <div id="ledgerWrap"></div>
       </section>
@@ -2416,11 +2421,15 @@ function buildJump(){
   const vw=["ledgerView","dashView","accView","budView","setView"].map(id=>$(id)).find(v=>v&&!v.hidden), bar=$("jumpBar"); if(!vw){ bar.hidden=true; return; }
   const hs=[...vw.querySelectorAll("section > h2, .panel > h3, .panel > .ph > h3, .ledger-head > h2, .panel > h2, h2.grp")].filter(h=>h.offsetParent!==null);
   const items=hs.map((h,i)=>{ const c=h.cloneNode(true); c.querySelectorAll(".aside,button,.x,.tag").forEach(x=>x.remove()); const t=c.textContent.replace(/\s+/g," ").trim(); if(!h.id) h.id="jmp-"+vw.id+"-"+i; return t?{id:h.id,t}:null; }).filter(Boolean);
-  bar.hidden=false;
+  bar.hidden=false; bar.classList.remove("empty"); const isTx=location.hash==="#tx";
   const custOn = (accounts.people||[]).some(P=>(P.cats||[]).length) || allTx().some(t=>t.pp);
   const custL = monthTx(curYM).filter(isCustody), custN = custL.length;
   const showCust = custOn && (view0()==="ledger"||view0()==="dash");
-  if(items.length<2 && !showCust){ bar.hidden=true; return; }
+  /* 거래 탭: 예수금 제외 단추는 정산 대기 줄 옆(#custSlot)에 — 따로 한 줄을 쓰지 않게(2026-12-17) */
+  const custBtn = showCust ? `<button type="button" id="custTgl" class="cust" aria-pressed="${!!view.noCust}" title="${esc(custN?"이 달 해당: "+custL.map(t=>`${+t.d.slice(8)}일 ${t.desc||t.cat} ${won(t.amt)}`).join(", "):"이 달에는 사람에게 묶인 계정의 수입·지출이 없습니다. 대상자 설정의 ‘자동으로 묶을 계정’과 기록의 계정이 같은지 확인하세요.")}">${view.noCust?"✓ 예수금(맡은 돈) 제외 중":"예수금(맡은 돈) 제외"} · 이 달 ${custN}건</button>` : "";
+  $("custSlot").innerHTML = isTx ? custBtn : "";
+  if($("custTgl")) $("custTgl").onclick=()=>{ view.noCust=!view.noCust; render(); };
+  if(items.length<2 && !(showCust && !isTx)){ if(isTx){ bar.hidden=true; bar.innerHTML=""; } else { bar.innerHTML=""; bar.classList.add("empty"); } return; }
   /* 항목이 많으면(7개 이상) 묶음 칩만 보이고, 묶음을 누르면 그 자리로 가면서 아래 줄에 안의 카드 칩이 펼쳐짐(2026-12-16) */
   const grpOf=(x)=>{ const h=document.getElementById(x.id); if(!h) return null;
     if(vw.id==="dashView"){ const t=x.t; return /추이/.test(t)?"추이":/구성|프로젝트/.test(t)?"구성":/평균|상위|예산/.test(t)?"항목·예산":/계좌|결제수단/.test(t)?"계좌·수단":"기타"; }
@@ -2433,7 +2442,7 @@ function buildJump(){
   bar.innerHTML=(items.length>=2?`<span class="jl">바로 가기</span>`+(groups
       ? groups.map(g=>`<button type="button" class="jg" data-jg="${esc(g.g)}" data-jump="${g.first}" aria-expanded="${openG===g}">${esc(g.g)}${g.kids.length>1?` <small>${g.kids.length}</small>`:""} <span class="ar">▾</span></button>`).join("")
       : items.map(chip).join("")):"")
-    +(showCust ? `<button type="button" id="custTgl" class="cust" aria-pressed="${!!view.noCust}" title="${esc(custN?"이 달 해당: "+custL.map(t=>`${+t.d.slice(8)}일 ${t.desc||t.cat} ${won(t.amt)}`).join(", "):"이 달에는 사람에게 묶인 계정의 수입·지출이 없습니다. 대상자 설정의 ‘자동으로 묶을 계정’과 기록의 계정이 같은지 확인하세요.")}">${view.noCust?"✓ 예수금(맡은 돈) 제외 중":"예수금(맡은 돈) 제외"} · 이 달 ${custN}건</button>`:"");
+    +(showCust && !isTx ? custBtn : "");
   if($("custTgl")) $("custTgl").onclick=()=>{ view.noCust=!view.noCust; render(); };
   /* 펼친 묶음의 카드 칩 줄 */
   let sub=$("jumpSub"); if(!sub){ sub=document.createElement("nav"); sub.id="jumpSub"; sub.className="jump jsub"; sub.setAttribute("aria-label","묶음 안 바로 가기"); bar.after(sub); }
