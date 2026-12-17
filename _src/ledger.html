@@ -409,6 +409,7 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:13px;paddi
 .ameta details.more>summary{list-style:none;cursor:pointer;font-size:13px;color:var(--focus);padding:4px 0 2px;border-top:1px dashed var(--line);margin-top:2px}
 .ameta details.more>summary::-webkit-details-marker{display:none}
 .ameta details.more>summary::before{content:"▸ "}
+.ameta details.unk b.num{white-space:nowrap;margin-left:4px} .ameta details.unk li{gap:6px} .ameta details.unk li span{min-width:0}
 .ameta details.more[open]>summary::before{content:"▾ "}
 .ameta details.more .hd,.ameta details.more[open] .sh{display:none}
 .ameta details.more[open] .hd{display:inline}
@@ -3335,9 +3336,16 @@ function xfTo(x){ return x.to==="__ext" ? `외부 계좌${x.note?" ("+x.note+")"
 function bankMethodOf(acct){ return config.methods.find(m=>kindOf(m)==="bank" && m.acct===acct); }
 /* 계좌 카드의 잔액 아래 정보: 잔액 계산 · 카드 결제 예정 · 자동이체를 묶음별로 정리해 보여 줍니다 */
 function cardUpBreak(name){ const today=todayISO(), g={}; allTx().forEach(t=>effects(t).forEach(e=>{ if(e.acct===name&&e.card&&e.d>today){ const m=methodOf(t.m), k=(m?m.name||m.code:t.m||"카드")+"|"+e.d; g[k]=(g[k]||0)-e.v; } })); return Object.entries(g).map(([k,v])=>{ const [c,d]=k.split("|"); return {c,d,v}; }).sort((a,b)=>a.d.localeCompare(b.d)||b.v-a.v); }
+/* 원인 못 찾은 차이(2026-12-18): 이 계좌 잔액 맞춤 중 계정이 아직 '미확인 지출/수입'인 것. 원인 거래를 기록하면 맞춤이 줄거나 사라짐 */
+const md2=d=>+d.slice(5,7)+"/"+ +d.slice(8,10);
+function unkRecons(name){ return allTx().filter(t=>isRecon(t) && t.ac===name && (t.cat==="미확인 지출" || t.cat===UNK_IN)).sort((a,b)=>a.d.localeCompare(b.d)); }
+function unkRows(name){ const L=unkRecons(name); if(!L.length) return "";
+  const out=L.filter(t=>t.t==="out").reduce((s,t)=>s+(+t.amt||0),0), inn=L.filter(t=>t.t==="in").reduce((s,t)=>s+(+t.amt||0),0), k="unk:"+name;
+  const v=[out?`<span class="bad">−${won(out)}</span>`:"", inn?`<span class="p">+${won(inn)}</span>`:""].filter(Boolean).join(" · ");
+  return `<details class="more unk" data-acx="${esc(k)}" ${accOpen.has(k)?"open":""}><summary>원인 못 찾은 차이 ${L.length}건 <b class="num">${v}</b></summary><ul class="vatl">${L.map(t=>`<li data-ym="${t.d.slice(0,7)}" data-id="${esc(t.id)}"><span>${(r=>r?md2(r.prev.d)+"~":"")(reconInfo(t))}${md2(t.d)}</span><b class="num ${t.t==="out"?"bad":"p"}">${t.t==="out"?"−":"+"}${won(+t.amt||0)}</b></li>`).join("")}</ul><small style="display:block;margin-top:4px;color:var(--muted);font-size:12px">그 기간 은행 내역에서 빠진 거래를 찾아 기록하면 줄어듭니다. 줄을 누르면 '원인 거래 기록하기'.</small></details>`; }
 function accMeta(a,tr,up){
   const md=d=>+d.slice(5,7)+"/"+ +d.slice(8,10), row=(l,v,cls,sub)=>`<div class="ar"><span class="al">${l}${sub?`<small>${sub}</small>`:""}</span><b class="num ${cls||""}">${v}</b></div>`;
-  let h=`<div class="ag"><div class="ah">잔액 계산</div>`+row(tr.snap.virt?"처음 (잔액 입력 전)":`${md(tr.snap.d)} 입력한 잔액`,won(tr.snap.bal))+row("그 뒤 들어온 돈","+"+won(tr.flow.inn),"p")+row("그 뒤 나간 돈","−"+won(tr.flow.out))+(a.maturity?row(isGiftK(a.kind)?"유효기간":"만기",esc(a.maturity)):"")+((v=>v>0?row("부가세 낼 돈 (잔액에 포함)","−"+won(v),"bad")+row("부가세 빼고 쓸 수 있는 돈",won(tr.bal-v)):"")(vatLedger(a.name).left))+`</div>`;
+  let h=`<div class="ag"><div class="ah">잔액 계산</div>`+row(tr.snap.virt?"처음 (잔액 입력 전)":`${md(tr.snap.d)} 입력한 잔액`,won(tr.snap.bal))+row("그 뒤 들어온 돈","+"+won(tr.flow.inn),"p")+row("그 뒤 나간 돈","−"+won(tr.flow.out))+(a.maturity?row(isGiftK(a.kind)?"유효기간":"만기",esc(a.maturity)):"")+((v=>v>0?row("부가세 낼 돈 (잔액에 포함)","−"+won(v),"bad")+row("부가세 빼고 쓸 수 있는 돈",won(tr.bal-v)):"")(vatLedger(a.name).left))+unkRows(a.name)+`</div>`;
   if(up){ const L=cardUpBreak(a.name), m0=L.length?L[0].d.slice(0,7):"", now=L.filter(x=>x.d.slice(0,7)===m0), later=L.filter(x=>x.d.slice(0,7)!==m0), nowSum=now.reduce((t,x)=>t+x.v,0), laterSum=up-nowSum;
     const cr=x=>row(esc(x.c),"−"+won(x.v),"",`${md(x.d)} 출금`), k="cu:"+a.name;
     h+=`<div class="ag"><div class="ah">카드 결제 예정 <b class="num">${won(up)}</b></div>`+now.map(cr).join("")+
@@ -3414,6 +3422,7 @@ function renderAcc(){
     if(!b.classList.contains("sure")){ const t0=b.textContent; b.classList.add("sure"); b.textContent="한 번 더 누르면 지웁니다"; setTimeout(()=>{ b.classList.remove("sure"); b.textContent=t0; },4000); return; }
     const [name,ts,d]=b.dataset.sdel.split("|"); const snap=(accounts.snaps[name]||[]).find(x=>String(x.ts||"")===ts && x.d===d); if(snap) delSnap(name,snap,false); });
   $("accGrid").querySelectorAll("details[data-h]").forEach(dt=>dt.ontoggle=()=>{ const k="h:"+dt.dataset.h; dt.open?accOpen.add(k):accOpen.delete(k); });
+  $("accGrid").querySelectorAll("details.unk li[data-id]").forEach(li=>li.onclick=()=>openTx(li.dataset.ym,li.dataset.id));
   $("accGrid").querySelectorAll("details[data-acx]").forEach(dt=>dt.ontoggle=()=>{ dt.open?accOpen.add(dt.dataset.acx):accOpen.delete(dt.dataset.acx); });
   $("accGrid").querySelectorAll("details[data-pb]").forEach(dt=>dt.ontoggle=()=>{ dt.open?accOpen.add(dt.dataset.pb):accOpen.delete(dt.dataset.pb); });
   $("accGrid").querySelectorAll(".pb li[data-id]").forEach(li=>li.onclick=()=>openTx(li.dataset.ym,li.dataset.id));
