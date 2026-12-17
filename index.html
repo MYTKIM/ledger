@@ -3596,8 +3596,12 @@ $("saveAcc").onclick=async()=>{
   /* 상품권·포인트 주머니마다 같은 이름의 결제수단을 만들고, 받은 상품권·적립 포인트용 수입 계정을 더함 */
   const gifts=accounts.list.filter(a=>isGiftK(a.kind)); let cfgCh=false;
   gifts.forEach(a=>{ a.liquid=false; if(!config.methods.some(m=>m.acct===a.name && kindOf(m)==="gift")){ config.methods.push({code:a.name, name:a.kind==="point"?"포인트":"상품권", kind:"gift", acct:a.name, own:"me"}); cfgCh=true; } });
+  /* 새로 만든 입출금·CMA·법인 계좌는 같은 이름의 '계좌이체·체크카드' 결제수단을 만들어 거래 입력에 바로 보이게 함(체크카드 이름은 결제수단에서 바꿀 수 있음) */
+  const madeM=[]; accounts.list.filter(a=>!old.includes(a.name) && ["bank","cma","corp"].includes(a.kind) && !config.methods.some(m=>m.acct===a.name)).forEach(a=>{
+    let code=a.name; while(config.methods.some(m=>m.code===code)) code+="*";
+    config.methods.push({code, name:a.name, kind:"bank", acct:a.name, own:a.kind==="corp"?"corp":"me"}); madeM.push(a.name); cfgCh=true; });
   if(gifts.length){ GIFT_CATS.forEach(c=>{ if(!(config.inCats||[]).includes(c)){ config.inCats=(config.inCats||[]).concat(c); cfgCh=true; } }); }
-  closeOv("accOv"); render(); await saveAccounts(); if(cfgCh){ await saveConfig(); showNotice("상품권·포인트 주머니의 결제수단과 수입 계정(혜택-상품권·선물 받음, 혜택-포인트 적립)을 만들었습니다."); }
+  closeOv("accOv"); render(); await saveAccounts(); if(cfgCh){ await saveConfig(); showNotice([gifts.length?"상품권·포인트 주머니의 결제수단과 수입 계정(혜택-상품권·선물 받음, 혜택-포인트 적립)을 만들었습니다.":"", madeM.length?`새 계좌 ${madeM.map(n=>"‘"+n+"’").join(", ")}로 바로 빠지는 결제수단(계좌이체·체크카드)을 만들었습니다. 체크카드라면 설정 › 결제수단에서 이름을 바꿔 쓰세요.`:""].filter(Boolean).join(" ")); }
 };
 
 /* ---------- 항목 상세 팝업 ----------
