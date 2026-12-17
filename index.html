@@ -2757,12 +2757,13 @@ function maybeRunSchedules(){ if(loaded.months && loaded.bud && loaded.acc && da
 function ensureCats(){
   if(!config || !Array.isArray(config.outCats)) return false;
   const outS=new Set(config.outCats), inS=new Set(config.inCats||[]), addO=[], addI=[];
-  const o=c=>{ c=(c||"").trim(); if(c && c!=="미분류" && !outS.has(c)){ outS.add(c); addO.push(c); } }, i=c=>{ c=(c||"").trim(); if(c && c!=="미분류" && !inS.has(c)){ inS.add(c); addI.push(c); } };
-  allTx().forEach(t=>{ if(isRecon(t)) return; if(t.t==="out") o(t.cat); else if(t.t==="in") i(t.cat); });
-  budgets.items.forEach(b=>{ if(!b.key) return; if(b.key.startsWith("c:")) o(b.key.slice(2)); else if(b.key.startsWith("i:")) i(b.key.slice(2)); });
-  (accounts.xfers||[]).forEach(x=>{ if((x.to==="__ext" && x.kind!=="move") || (isPerson(x.to) && pMode(personByName(pName(x.to)))==="flow")) o(x.cat||x.name); });
+  const why={}; /* 어디에 남은 이름 때문에 다시 생겼는지 */
+  const o=(c,w)=>{ c=(c||"").trim(); if(c && c!=="미분류" && !outS.has(c)){ outS.add(c); addO.push(c); why["out|"+c]=w; } }, i=(c,w)=>{ c=(c||"").trim(); if(c && c!=="미분류" && !inS.has(c)){ inS.add(c); addI.push(c); why["in|"+c]=w; } };
+  allTx().forEach(t=>{ if(isRecon(t)) return; const w=`거래 ${t.d} ‘${t.desc||""}’`; if(t.t==="out") o(t.cat,w); else if(t.t==="in") i(t.cat,w); });
+  budgets.items.forEach(b=>{ if(!b.key) return; const w=`예산 ‘${b.name||b.key.slice(2)}’`; if(b.key.startsWith("c:")) o(b.key.slice(2),w); else if(b.key.startsWith("i:")) i(b.key.slice(2),w); });
+  (accounts.xfers||[]).forEach(x=>{ if((x.to==="__ext" && x.kind!=="move") || (isPerson(x.to) && pMode(personByName(pName(x.to)))==="flow")) o(x.cat||x.name, `자동이체 ‘${x.name||x.cat||""}’`); });
   if(!addO.length && !addI.length) return false;
-  config.catAuto=config.catAuto||{}; const td=todayISO(); addO.forEach(c=>{ config.catAuto["out|"+c]=td; }); addI.forEach(c=>{ config.catAuto["in|"+c]=td; });
+  config.catAuto=config.catAuto||{}; const td=todayISO(); addO.forEach(c=>{ config.catAuto["out|"+c]=td+" · "+why["out|"+c]; }); addI.forEach(c=>{ config.catAuto["in|"+c]=td+" · "+why["in|"+c]; });
   config.outCats=config.outCats.concat(addO); config.inCats=(config.inCats||[]).concat(addI); saveConfig();
   return true;
 }
@@ -3704,7 +3705,14 @@ function catDupMap(type){ const by={}; catKnown(type).forEach(c=>{ const S=catSe
   const m={}; Object.values(by).filter(l=>l.length>1).forEach(l=>l.forEach(c=>{ m[c]=l.filter(x=>x!==c); })); return m; }
 const catShow=c=>catSegs(c).slice(1).join(" › ")||c;
 function catFlag(type,c){ const d=catDup[c]; const dup=d?` <span class="tag" style="color:var(--corp);border-color:var(--corp)" title="같은 대그룹에 이름이 같은 계정이 있습니다. ‘합치기’로 하나로 모을 수 있습니다.">같은 이름: ${d.map(x=>esc(catShow(x))).join(", ")}</span>`:"";
-  const a=(config.catAuto||{})[type+"|"+c]; return dup+(a?` <span class="tag" style="color:var(--warn);border-color:var(--warn)" title="${esc(a)}에 기록·예산·자동이체에 남은 이름으로 다시 생긴 계정입니다. 예전 이름이면 ‘고치기’에서 지금 쓰는 계정 이름으로 바꾸면 기록이 그쪽으로 합쳐지고 이 줄은 없어집니다.">기록에서 다시 생김</span>`:""); }
+  const a=(config.catAuto||{})[type+"|"+c]; return dup+(a?` <button type="button" class="tag" data-act="whyauto" data-arg="${esc(c)}" style="color:var(--warn);border-color:var(--warn);cursor:pointer;background:none" title="눌러서 어디에 남은 이름 때문에 다시 생겼는지 보기">기록에서 다시 생김 ⓘ</button>`:""); }
+/* 이 계정 이름을 지금 쓰고 있는 곳(거래·예산(끝난 것 포함)·자동이체·사람 묶음) */
+function catRefs(type,c){ const r=[]; const n=allTx().filter(t=>!isRecon(t) && t.t===(type==="in"?"in":"out") && t.cat===c);
+  if(n.length) r.push(`거래 ${n.length}건 (예: ${n.slice(0,2).map(t=>`${t.d} ‘${esc(t.desc||"")}’`).join(", ")})`);
+  budgets.items.filter(b=>b.key===bKey(type,c)).forEach(b=>r.push(`예산 ‘${esc(b.name||c)}’${b.end?` (${esc(b.end)}에 끝남)`:""} — 예산 설정에서 계정을 바꾸거나 지우기`));
+  if(type!=="in") (accounts.xfers||[]).filter(x=>(x.cat||x.name)===c).forEach(x=>r.push(`자동이체 ‘${esc(x.name||c)}’ — 자산 › 자동이체에서 계정을 바꾸기`));
+  if(type!=="in") (accounts.people||[]).filter(P=>(P.cats||[]).includes(c)).forEach(P=>r.push(`사람 ‘${esc(P.name)}’의 계정 묶음`));
+  return r; }
 function renderCats(){
   const type=catType, cats=catKnown(type).sort(catOrderSort(type)), use=catUse(type), lastUse={}; catDup=catDupMap(type);
   allTx().forEach(t=>{ if(t.cat && (type==="in"?t.t==="in":t.t==="out") && (lastUse[t.cat]||"")<t.d) lastUse[t.cat]=t.d; });
@@ -3773,6 +3781,8 @@ $("catTree").addEventListener("change",async e=>{ const el=e.target.closest("[da
 function defStarBtn(c){ const side=catSide("out",c), on=defCatFor(side)===c;
   return `<button type="button" class="btn small${on?" on":""}" data-act="defcat" data-arg="${esc(c)}" title="${on?`새 기록에서 ${side==="corp"?"법인":"개인"}을 고르면 처음 선택되는 계정입니다`:`새 기록에서 ${side==="corp"?"법인":"개인"}을 고를 때 이 계정이 먼저 선택되게 합니다`}">${on?"★ 기본":"☆ 기본으로"}</button>`; }
 function catAction(act, arg, el){
+  if(act==="whyauto"){ const a=(config.catAuto||{})[catType+"|"+arg]||"", R=catRefs(catType,arg), nm=esc(catSegs(arg).slice(-1)[0]||arg);
+    catMsg(`<b>‘${nm}’이(가) 다시 생긴 이유</b>${a?` — ${esc(a)}`:""}<br>${R.length?`지금 이 이름을 쓰는 곳: ${R.join(" · ")}. 이것을 다른 계정으로 바꾼 뒤 삭제하면 다시 생기지 않습니다.`:`지금은 이 이름을 쓰는 곳이 없습니다. <b>삭제</b>하면 다시 생기지 않습니다.`}`); return; }
   if(act==="defcat"){ const side=catSide("out",arg); if(defCatFor(side)===arg) return; config.defCat={...(config.defCat||{}), [side]:arg}; renderCats(); saveConfig();
     catMsg(`새 기록에서 <b>${side==="corp"?"법인":"개인"}</b>을 고르면 ‘${esc(arg)}’ 계정이 먼저 선택됩니다.`); return; }
   const type=catType, use=catUse(type);
