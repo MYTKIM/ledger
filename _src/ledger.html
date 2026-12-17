@@ -458,7 +458,8 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:13px;paddi
 .grbar{height:10px;border-radius:6px;background:var(--sunk);overflow:hidden;margin-top:6px} .grbar i{display:block;height:100%;background:var(--corp)}
 table.grt{width:100%} table.grt tr[data-gc]{cursor:pointer} table.grt tr[data-gc]:hover{background:var(--sunk)} table.grt .ok{color:var(--good,#1E7350)} table.grt .warn{color:var(--warn)}
 .grflow{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:10px} .grstep{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
-.grdo{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px} .grdo input{width:auto;flex:1 1 120px} .grtx{font-size:13px;margin-top:4px}
+.grdo{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px} .grdo input{width:auto;flex:1 1 120px} .grcand{margin-top:8px;padding-top:6px;border-top:1px dashed var(--line)}
+.grtx{font-size:13px;margin-top:4px}
 </style>
 
 <div class="wrap">
@@ -2780,14 +2781,29 @@ function renderGrFlow(){ const box=$("gFlow"); const c=grEdit; const D=grDefault
   const need=grSelf(c), T=grTx(c), xf=T.xf.reduce((s,t)=>s+(+t.amt||0),0), pd=T.pay.reduce((s,t)=>s+(+t.amt||0),0);
   const line=(L)=>L.map(t=>`<div class="grtx"><span class="num">${esc(t.d)}</span> ${esc(t.desc||"")} <b class="num">${won(+t.amt||0)}</b> <button type="button" class="btn small" data-gopen="${esc(t.id)}" data-gym="${esc(t.d.slice(0,7))}">열기</button></div>`).join("");
   const miss=[!D.acct&&"연결 통장",!D.method&&"내일배움카드 결제수단",!D.cat&&"비용 계정"].filter(Boolean);
+  const cand=(kind)=>{ const L=grCand(kind,c); if(!L.length) return ""; return `<div class="grcand"><span class="hint">이미 기록한 거래가 있으면 새로 기록하지 말고 연결하세요:</span>${L.map(t=>`<div class="grtx"><span class="num">${esc(t.d)}</span> ${esc(t.desc||t.cat||"")} <b class="num">${won(+t.amt||0)}</b> <button type="button" class="btn small" data-glink="${esc(t.id)}" data-gk="${kind}">이 거래로 연결</button></div>`).join("")}</div>`; };
   box.innerHTML=`<div class="grstep"><b>① 법인 → ${esc(D.acct||"카드 연결 통장")} 이체</b> <span class="hint">${xf>=need&&need?"✓ 끝":`필요 ${won(Math.max(0,need-xf))}`}</span>${line(T.xf)}
-      ${need>xf?`<div class="grdo"><input type="date" id="gXfD" value="${todayISO()}"><input id="gXfA" inputmode="numeric" value="${(need-xf).toLocaleString("ko-KR")}"><button type="button" class="btn small primary" id="gXfGo"${miss.length?" disabled":""}>이체 기록</button></div>`:""}</div>
+      ${need>xf?`<div class="grdo"><input type="date" id="gXfD" value="${todayISO()}"><input id="gXfA" inputmode="numeric" value="${(need-xf).toLocaleString("ko-KR")}"><button type="button" class="btn small primary" id="gXfGo"${miss.length?" disabled":""}>이체 기록</button></div>`:""}${need>xf?cand("xf"):""}</div>
     <div class="grstep"><b>② 내일배움카드 결제</b> <span class="hint">${pd>=need&&need?"✓ 끝":`필요 ${won(Math.max(0,need-pd))}`}</span>${line(T.pay)}
-      ${need>pd?`<div class="grdo"><input type="date" id="gPyD" value="${todayISO()}"><input id="gPyA" inputmode="numeric" value="${(need-pd).toLocaleString("ko-KR")}"><button type="button" class="btn small primary" id="gPyGo"${miss.length?" disabled":""}>결제 기록</button></div>`:""}</div>
+      ${need>pd?`<div class="grdo"><input type="date" id="gPyD" value="${todayISO()}"><input id="gPyA" inputmode="numeric" value="${(need-pd).toLocaleString("ko-KR")}"><button type="button" class="btn small primary" id="gPyGo"${miss.length?" disabled":""}>결제 기록</button></div>`:""}${need>pd?cand("pay"):""}</div>
     ${miss.length?`<p class="hint warn">먼저 내일배움 화면 아래 ‘연결 설정’에서 ${miss.join(" · ")}을(를) 정해 주세요.</p>`:`<p class="hint">결제는 법인 비용(${esc(D.cat)})으로, 이체는 ‘법인 정산’으로 기록되어 서로 짝지어집니다. 정부 지원금은 거래로 남기지 않고 한도에서만 뺍니다.</p>`}`;
   box.querySelectorAll("[data-gopen]").forEach(b=>b.onclick=()=>{ closeOv("grOv"); openTx(b.dataset.gym,b.dataset.gopen,true); });
   ["gXfA","gPyA"].forEach(id=>{ const e=$(id); if(e) e.addEventListener("input",()=>fmtLive(e,e.value.replace(/[^\d]/g,""))); });
+  box.querySelectorAll("[data-glink]").forEach(b=>b.onclick=()=>grLink(b.dataset.gk,b.dataset.glink));
   if($("gXfGo")) $("gXfGo").onclick=()=>grRecord("xf"); if($("gPyGo")) $("gPyGo").onclick=()=>grRecord("pay"); }
+/* 이 기능 전에 따로 기록한 이체·결제를 과목에 연결(새로 만들지 않음): 이체 = 법인 통장→카드 연결 통장, 결제 = 내일배움카드(또는 그 통장에서 나간 지출). 어느 과목에도 안 붙은 것, 최근 1년 */
+function grCand(kind,c){ const D=grDefaults(), from=ymdAdd(todayISO(),-366);
+  return allTx().filter(t=>!t.gc && t.d>=from && (kind==="xf" ? (t.t==="move" && t.to===D.acct && (!D.corpAcct || t.from===D.corpAcct)) : (t.t==="out" && D.method && t.m===D.method)))
+    .sort((a,b)=>b.d.localeCompare(a.d)).slice(0,6); }
+async function grLink(kind,id){ const c=await grSaveCourse(true); if(!c) return; const D=grDefaults(); const t0=allTx().find(t=>t.id===id); if(!t0) return;
+  beginUndo(); const now=Date.now(), T=grTx(c), touched=new Set(); const put=(t,f)=>{ const k=t.d.slice(0,7); months[k]=monthTx(k).map(x=>x.id===t.id?f({...x}):x); touched.add(k); };
+  if(kind==="xf"){ const unpaid=T.pay.filter(t=>t.st!=="done");
+    put(t0,x=>({...x, gc:c.id, settles:[...new Set((x.settles||[]).concat(unpaid.map(t=>t.id)))], u:now}));
+    unpaid.forEach(t=>put(t,x=>({...x, st:"done", settledOn:t0.d, settledBy:t0.id, u:now})));
+  } else { const xf=T.xf[T.xf.length-1];
+    put(t0,x=>{ x.gc=c.id; x.ent="corp"; if(D.cat) x.cat=D.cat; if(xf){ x.st="done"; x.settledOn=xf.d; x.settledBy=xf.id; } x.u=now; return x; });
+    if(xf) put(xf,x=>({...x, settles:[...new Set((x.settles||[]).concat(t0.id))], u:now})); }
+  render(); renderGrFlow(); renderGrant(); await saveMonths(touched); showUndo(kind==="xf"?"기존 이체를 이 과목에 연결했습니다.":"기존 결제를 이 과목에 연결했습니다(법인 비용으로)."); }
 async function grRecord(kind){ const c=await grSaveCourse(true); if(!c) return; const D=grDefaults();
   const d=$(kind==="xf"?"gXfD":"gPyD").value||todayISO(), amt=grNum(kind==="xf"?"gXfA":"gPyA"); if(!amt) return;
   beginUndo(); const ym=d.slice(0,7), touched=new Set([ym]), T=grTx(c), now=Date.now();
