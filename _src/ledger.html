@@ -676,7 +676,7 @@ tr.mgrp-h td{background:var(--soft,#f1f1ee);font-weight:700;font-size:13px;paddi
   <div class="dash" id="setView" hidden>
     <div class="panel"><h3>장부 구조</h3>
       <div class="set-row"><b>계정과목</b><span>지출·수입 항목과 그룹, 순서, 합치기·옮기기</span><button type="button" class="btn" data-go="openCats">열기</button></div>
-      <div class="set-row"><b>결제수단</b><span>카드·페이·계좌이체·현금과 결제일, 연결 계좌</span><button type="button" class="btn" data-go="openSettings">열기</button></div>
+      <div class="set-row"><b>결제수단</b><span>신용카드·체크카드·페이·계좌이체·현금과 결제일, 연결 계좌</span><button type="button" class="btn" data-go="openSettings">열기</button></div>
       <div class="set-row"><b>계좌 편집</b><span>통장·CMA·적금·현금 목록과 주 통장</span><button type="button" class="btn" data-go="accEditBtn">열기</button></div>
     </div>
     <div class="panel"><h3>사람</h3>
@@ -1269,9 +1269,9 @@ const methodOf = code => config.methods.find(x=>x.code===code) || (code==="기�
 const isPayM = code => { const m=methodOf(code); return !!m && kindOf(m)==="pay"; };
 const payCode = t => t.m==="기타" ? (t.via||"") : (t.via && isPayM(t.m) ? t.via : t.m);
 const effVia = t => isPayM(t.m) ? (t.via || (methodOf(t.m)||{}).link || "") : "";
-/* 결제수단 종류: card(카드, 결제일에 출금) · pay(네이버·카카오페이 등, 연결된 카드나 계좌로 결제) · bank(계좌이체) · cash(현금) */
-const KINDS=[["card","카드"],["pay","간편결제"],["bank","계좌이체"],["cash","현금"],["gift","상품권·포인트"]];
-const KIND_LBL={card:"카드",pay:"간편결제",bank:"계좌이체",cash:"현금",gift:"상품권·포인트",other:"기타"};
+/* 결제수단 종류: card(신용카드, 결제일에 출금) · pay(네이버·카카오페이 등, 연결된 카드나 계좌로 결제) · bank(계좌이체·체크카드: 쓰는 날 연결 계좌에서 바로 빠짐) · cash(현금) */
+const KINDS=[["card","신용카드"],["pay","간편결제"],["bank","계좌이체·체크카드"],["cash","현금"],["gift","상품권·포인트"]];
+const KIND_LBL={card:"신용카드",pay:"간편결제",bank:"계좌이체·체크카드",cash:"현금",gift:"상품권·포인트",other:"기타"};
 function kindOf(m){ if(!m) return "bank"; if(m.kind) return m.kind; if(+m.pay) return "card"; if(m.code==="현금"||/현금/.test(m.name||"")) return "cash"; if(/페이|pay/i.test((m.name||"")+m.code)||["카페","네페"].includes(m.code)) return "pay"; if(/카드/.test(m.name||"")) return "card"; return "bank"; }
 function resolve(code, depth){
   const m=methodOf(code); if(!m) return null; const k=kindOf(m);
