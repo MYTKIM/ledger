@@ -2536,8 +2536,12 @@ const fxTxt=(cur,v)=>curSym(cur)+(+v||0).toLocaleString("en-US",{minimumFraction
 const usd=v=>fxTxt("USD",v);
 const isFx=b=>!!(b && b.cur && b.cur!=="KRW");
 /* 예산 금액을 원화로: 외화면 지금 환율 × (1+수수료%) */
-function bKRW(b){ const a=+b.amount||0; return isFx(b) ? Math.round(a*fxRate(b.cur)*(1+(+b.fee||0)/100)) : a; }
-function bAmtTxt(b){ return isFx(b) ? `${fxTxt(b.cur,b.amount)} <span style="color:var(--muted);font-weight:400">(≈${won(bKRW(b))})</span>` : won(+b.amount||0); }
+/* 지방소득세(2026-12-18): 소득세·법인세 예산은 국세만 넣으면 지방소득세(국세의 10%, 10원 미만 버림)를 더해 집행·기록. b.ltax가 없으면 이름·계정에 소득세/법인세가 있을 때 켬 */
+const ltaxOf=a=>Math.floor((+a||0)/100)*10;
+function ltaxOn(b){ if(!b || typeOfKey(b.key)==="in" || isFx(b)) return false; if(b.ltax!==undefined) return !!b.ltax; const t=(b.name||"")+" "+(b.key||""); return /(소득세|법인세)/.test(t) && !/지방소득세/.test(t); }
+function bKRW(b){ const a=+b.amount||0; return isFx(b) ? Math.round(a*fxRate(b.cur)*(1+(+b.fee||0)/100)) : a + (ltaxOn(b)?ltaxOf(a):0); }
+function ltaxDesc(b){ if(!ltaxOn(b)) return ""; const a=+b.amount||0; return ` (국세 ${won(a)} + 지방소득세 ${won(ltaxOf(a))})`; }
+function bAmtTxt(b){ if(ltaxOn(b)) return `${won(bKRW(b))} <span style="color:var(--muted);font-weight:400">(국세 ${won(+b.amount||0)} + 지방 ${won(ltaxOf(b.amount))})</span>`; return isFx(b) ? `${fxTxt(b.cur,b.amount)} <span style="color:var(--muted);font-weight:400">(≈${won(bKRW(b))})</span>` : won(+b.amount||0); }
 function occUsd(b){ const a=+b.amount||0; return b.period==="year" && b.mode!=="lump" ? Math.round(a/12*100)/100 : a; }
 function occAmt(b){ const a=bKRW(b); if(b.period==="year" && b.mode!=="lump") return Math.round(a/12); return a; }
 function occurrences(b, from, to){
@@ -2925,7 +2929,7 @@ async function runSchedules(){
         if(posted.has(o.d)) return;
         const ym=o.d.slice(0,7), id="sch-"+b.id+"-"+o.d, cat=b.key.slice(2), inc=typeOfKey(b.key)==="in";
         if(!monthTx(ym).some(t=>t.id===id)){
-          const tx={id, d:o.d, t:inc?"in":"out", amt:o.amt, desc:b.desc||b.name||cat, cat, m:inc?"":(b.m||""), ent:isCorpCat(cat)?"corp":"me", src:"sched", ts:Date.now()};
+          const tx={id, d:o.d, t:inc?"in":"out", amt:o.amt, desc:(b.desc||b.name||cat)+ltaxDesc(b), cat, m:inc?"":(b.m||""), ent:isCorpCat(cat)?"corp":"me", src:"sched", ts:Date.now()};
           if(isFx(b)){ const fi=fxInfo(b.cur); tx.fx={cur:b.cur, amt:occUsd(b), rate:fi.rate, fee:+b.fee||0, d:fi.d||todayISO()}; }
           if(inc){ tx.ac=b.acct||mainAcct(); } else if(b.toP){ tx.t="move"; tx.m=""; tx.ent="me"; tx.from=b.acct||mainAcct(); tx.to="@"+b.toP; } else { if(isPayM(b.m) && b.via) tx.via=b.via; if(b.acct && b.acct!==acctOf(bPayCode(b))) tx.ac=b.acct; }
           tx.st = needsSettle(tx) ? "pending" : null;
@@ -3008,7 +3012,7 @@ function recordOcc(b,o){
   const inc=typeOfKey(b.key)==="in";
   openTx(); setType(inc?"in":"out");
   fillCatSelect(inc?"in":"out", b.key.slice(2));
-  $("iAmt").value=(+o.amt).toLocaleString("ko-KR"); $("iDesc").value=b.desc||b.name||b.key.slice(2);
+  $("iAmt").value=(+o.amt).toLocaleString("ko-KR"); $("iDesc").value=(b.desc||b.name||b.key.slice(2))+ltaxDesc(b);
   $("iDate").value = o.d>todayISO() ? o.d : todayISO();
   if(inc){ form.ac=b.acct||mainAcct(); fillAccts(); } else if(b.toP){ setType("move"); fillCatSelect("move", b.key.slice(2)); acctOptions($("iFrom"), b.acct||mainAcct()); acctOptions($("iTo"), "@"+b.toP); $("iPk").value=""; } else if(b.m){ form.m=b.m; fillMethods(); if(isPayM(b.m)){ payViaOptions($("iPayVia"), b.m, b.via||""); updateHint(); } }
   if(isFx(b)) fxFormSet({cur:b.cur, amt:occUsd(b), rate:fxRate(b.cur), fee:+b.fee||0}, true);
@@ -3086,6 +3090,7 @@ function itemCard(b,i){
         ${isUSD?`<label class="fld narrow" title="카드 해외결제 수수료 등. 예: 1.1">수수료 %<input data-i="${i}" data-k="fee" inputmode="decimal" value="${+b.fee||""}" placeholder="0"></label>`:""}
         ${exOpts.length?`<label class="fld">그날 할 일<select data-i="${i}" data-k="exec" data-re="1">${exOpts.map(v=>`<option value="${v}"${ex===v?" selected":""}>${{manual:"없음 (그 달 예산에만 잡음)",date:"알림 (그날 알려 줌)",auto:"자동 기록 (그날 장부에 기록)"}[v]}</option>`).join("")}</select></label>`:""}
       </div>
+      ${typeOfKey(b.key)!=="in"&&!isUSD?`<div class="brow"><label class="check" style="font-size:13px;display:flex;gap:6px;align-items:center"><input type="checkbox" data-i="${i}" data-k="ltax" data-re="1" style="width:auto"${ltaxOn(b)?" checked":""}> <span><b>지방소득세 10% 함께</b> <small style="color:var(--muted)">금액 칸엔 국세(소득세·법인세)만 — 지방소득세는 10원 미만 버리고 자동으로 더해 예산·기록에 넣음${ltaxOn(b)&&+b.amount?` · 지금: 국세 ${won(+b.amount)} + 지방소득세 ${won(ltaxOf(b.amount))} = <b>${won(bKRW(b))}</b>`:""}</small></span></label></div>`:""}
       ${isUSD?`<div class="brow"><span class="hint" style="margin:0">환율 <b>${fxI.rate.toLocaleString("ko-KR")}원/${esc(b.cur)}</b> ${fxI.tmp?"(임시값 — 아직 받아 온 환율이 없음)":`(${esc(fxI.d)} 기준)`} <button type="button" class="btn small" data-fxnow="1">지금 환율 받기</button> · 예산 표에는 이 환율로 원화를 보여 주고, 실제 기록할 때는 그날 환율로 다시 계산합니다.</span></div>`:""}
       ${when?`<div class="brow">${when}</div>`:""}
       <div class="brow">
@@ -3189,6 +3194,7 @@ function renderBudEdit(){
       else if(k==="ymonth"){ b.month=+el.value; b.mode="lump"; }
       else if(k==="cur"){ if(el.value) b.cur=el.value; else { delete b.cur; delete b.fee; } b.amount=0; if(isFx(b)) fetchFx(false,b.cur).then(()=>{ if(!$("budOv").hidden) renderBudEdit(); }); }
       else if(k==="fee"){ const n=el.value.replace(/[^\d.]/g,""); if(+n) b.fee=+n; else delete b.fee; }
+      else if(k==="ltax"){ b.ltax=el.checked; }
       else if(k==="period"){ b.period=el.value; if(b.period==="dates"){ if(!b.dates) b.dates=[]; if(b.exec==="manual") b.exec="date"; } }
       else b[k]=el.value;
       if(el.dataset.re) renderBudEdit(); else { const sm=$("bs"+el.dataset.i); if(sm) sm.innerHTML=bSummary(b); }
