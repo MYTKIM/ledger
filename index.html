@@ -244,6 +244,8 @@ html{scrollbar-gutter:stable} /* 내용 길이에 따라 세로 스크롤바가 
 .jump button.jg{font-weight:600} .jump button.jg small{font-weight:400;color:var(--muted);font-size:12px} .jump button.jg .ar{font-size:11px;color:var(--muted)}
 .jump button.jg[aria-expanded="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)} .jump button.jg[aria-expanded="true"] small,.jump button.jg[aria-expanded="true"] .ar{color:var(--paper)}
 .jump.jsub{margin-top:-8px} .jump.jsub button{padding:4px 10px}
+.jump.inrow{margin:0;flex:1 1 280px;min-width:0} .jump.inrow > :first-child{margin-left:auto} .jump.inrow .cust{margin-left:6px} .dash-bar.jhost{min-height:36px;min-width:0} .dash{grid-template-columns:minmax(0,1fr)} .dash-bar.jhost > p{flex:1 1 100%;order:9}
+.jump.jsub.inhost{margin:-16px 0 -8px} .jump.jsub.inhost > :first-child{margin-left:auto} /* 보기 고르기 줄 오른쪽 바로 가기의 펼친 줄: 바로 밑, 오른쪽 정렬 */
 .jump.empty{visibility:hidden;min-height:36px} /* 바로 가기가 없어도 줄 자리를 남겨 같은 탭 안에서 아래 내용이 들썩이지 않게 */
 .txbar{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;margin:8px 0} .txbar:not(:has(#pendBar:not([hidden]))):not(:has(#custSlot button)){display:none}
 .txbar #pendBar{flex:1 1 380px;border-color:var(--warn)} #custSlot:empty{display:none} #custSlot{display:flex}
@@ -2463,6 +2465,12 @@ function view0(){ const h=location.hash; return h==="#dashboard"?"dash":h==="#ac
 function buildJump(){
   if($("jumpSub")) $("jumpSub").hidden=true;
   const vw=["ledgerView","dashView","accView","budView","setView"].map(id=>$(id)).find(v=>v&&!v.hidden), bar=$("jumpBar"); if(!vw){ bar.hidden=true; return; }
+  /* 탭 맨 위 줄 규칙(2026-12-17): 그 탭에 아래 보기·기간 고르기(.dash-bar 안 .seg)가 있으면 바로 가기는 그 줄 오른쪽에, 없으면 머리 아래 따로 한 줄 */
+  if(!buildJump.home) buildJump.home={p:bar.parentNode, n:bar.nextSibling};
+  const host=[...vw.children].find(e=>e.classList.contains("dash-bar") && e.querySelector(":scope > .seg"));
+  if(host){ if(bar.parentNode!==host){ const sg=host.querySelector(":scope > .seg"); sg.after(bar); } bar.classList.add("inrow"); host.classList.add("jhost"); }
+  else if(bar.parentNode!==buildJump.home.p){ buildJump.home.p.insertBefore(bar, buildJump.home.n); bar.classList.remove("inrow"); }
+  else bar.classList.remove("inrow");
   const hs=[...vw.querySelectorAll("section > h2, .panel > h3, .panel > .ph > h3, .ledger-head > h2, .panel > h2, h2.grp")].filter(h=>h.offsetParent!==null);
   const items=hs.map((h,i)=>{ const c=h.cloneNode(true); c.querySelectorAll(".aside,button,.x,.tag").forEach(x=>x.remove()); const t=c.textContent.replace(/\s+/g," ").trim(); if(!h.id) h.id="jmp-"+vw.id+"-"+i; return t?{id:h.id,t}:null; }).filter(Boolean);
   bar.hidden=false; bar.classList.remove("empty"); const isTx=location.hash==="#tx";
@@ -2473,7 +2481,7 @@ function buildJump(){
   const custBtn = showCust ? `<button type="button" id="custTgl" class="cust" aria-pressed="${!!view.noCust}" title="${esc(custN?"이 달 해당: "+custL.map(t=>`${+t.d.slice(8)}일 ${t.desc||t.cat} ${won(t.amt)}`).join(", "):"이 달에는 사람에게 묶인 계정의 수입·지출이 없습니다. 대상자 설정의 ‘자동으로 묶을 계정’과 기록의 계정이 같은지 확인하세요.")}">${view.noCust?"✓ 예수금(맡은 돈) 제외 중":"예수금(맡은 돈) 제외"} · 이 달 ${custN}건</button>` : "";
   $("custSlot").innerHTML = isTx ? custBtn : "";
   if($("custTgl")) $("custTgl").onclick=()=>{ view.noCust=!view.noCust; render(); };
-  if(items.length<2 && !(showCust && !isTx)){ if(isTx){ bar.hidden=true; bar.innerHTML=""; } else { bar.innerHTML=""; bar.classList.add("empty"); } return; }
+  if(items.length<2 && !(showCust && !isTx)){ if(isTx || host){ bar.hidden=true; bar.innerHTML=""; } else { bar.innerHTML=""; bar.classList.add("empty"); } return; }
   /* 항목이 많으면(7개 이상) 묶음 칩만 보이고, 묶음을 누르면 그 자리로 가면서 아래 줄에 안의 카드 칩이 펼쳐짐(2026-12-16) */
   const grpOf=(x)=>{ const h=document.getElementById(x.id); if(!h) return null;
     if(vw.id==="dashView"){ const t=x.t; return /추이/.test(t)?"추이":/구성|프로젝트/.test(t)?"구성":/평균|상위|예산/.test(t)?"항목·예산":/계좌|결제수단/.test(t)?"계좌·수단":"기타"; }
@@ -2489,7 +2497,8 @@ function buildJump(){
     +(showCust && !isTx ? custBtn : "");
   if($("custTgl")) $("custTgl").onclick=()=>{ view.noCust=!view.noCust; render(); };
   /* 펼친 묶음의 카드 칩 줄 */
-  let sub=$("jumpSub"); if(!sub){ sub=document.createElement("nav"); sub.id="jumpSub"; sub.className="jump jsub"; sub.setAttribute("aria-label","묶음 안 바로 가기"); bar.after(sub); }
+  let sub=$("jumpSub"); if(!sub){ sub=document.createElement("nav"); sub.id="jumpSub"; sub.className="jump jsub"; sub.setAttribute("aria-label","묶음 안 바로 가기"); }
+  (host||bar).after(sub); sub.classList.toggle("inhost",!!host);
   sub.hidden = !(openG && openG.kids.length>1); sub.innerHTML = sub.hidden ? "" : `<span class="jl">${esc(openG.g)} ›</span>`+openG.kids.map(chip).join("");
   const go=id=>{ const el=document.getElementById(id); if(el){ const y=el.getBoundingClientRect().top+window.scrollY-12; window.scrollTo({top:y,behavior:"smooth"}); } };
   bar.querySelectorAll("[data-jump]").forEach(b=>b.onclick=()=>{ if(b.dataset.jg!==undefined){ jumpOpen[vw.id] = jumpOpen[vw.id]===b.dataset.jg ? "" : b.dataset.jg; buildJump(); } go(b.dataset.jump); });
